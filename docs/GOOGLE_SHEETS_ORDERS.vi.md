@@ -63,7 +63,36 @@ Gợi ý quy trình một đơn giao tận nhà:
 
 ## Trang tính "Chặn"
 
-Hàm `setup` tạo thêm trang tính **"Chặn"**. Thêm số điện thoại vào cột A để website từ chối mọi đơn mới từ số đó; xoá dòng để bỏ chặn. Website cũng tự giới hạn **3 đơn/24 giờ cho mỗi số điện thoại**. Chi tiết: [ANTI_SPAM.vi.md](ANTI_SPAM.vi.md).
+Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn hàng** thì `setup` sẽ từ chối chạy — lúc đó chạy hàm **`taoTrangChan`** để tạo riêng trang này (xem mục "Cập nhật mã script" bên dưới). Thêm số điện thoại vào cột A để website từ chối mọi đơn mới từ số đó; xoá dòng để bỏ chặn. Website cũng tự giới hạn **3 đơn/24 giờ cho mỗi số điện thoại**. Chi tiết: [ANTI_SPAM.vi.md](ANTI_SPAM.vi.md).
+
+## Cập nhật mã script (khi Sheet đang chạy thật)
+
+> **Quan trọng nhất:** phải **cập nhật bản triển khai đang có**, không được bấm "Tùy chọn
+> triển khai mới". Tạo bản mới sẽ sinh ra một URL `/exec` khác, website vẫn trỏ vào URL cũ,
+> và **đơn hàng sẽ lặng lẽ không vào Sheet nữa** trong khi quảng cáo vẫn chạy.
+
+1. Mở Google Sheet đơn hàng → **Tiện ích mở rộng → Apps Script**.
+2. Chọn hết mã cũ trong `Code.gs` (Ctrl+A) → xoá → dán toàn bộ nội dung mới từ
+   `integrations/google-sheets/Code.gs` → **Lưu** (biểu tượng đĩa mềm).
+3. Tạo trang tính "Chặn": ở thanh công cụ phía trên, chọn hàm **`taoTrangChan`** trong ô danh
+   sách rồi bấm **Chạy**. Lần đầu Google sẽ hỏi cấp quyền — chọn tài khoản, bấm **Nâng cao →
+   Đi tới (không an toàn)** → **Cho phép**. Đây là script của chính anh/chị nên an toàn.
+   Quay lại Sheet sẽ thấy trang tính **"Chặn"** mới.
+4. **Triển khai → Quản lý các bản triển khai** → bấm biểu tượng **bút chì** (Chỉnh sửa) →
+   mục **Phiên bản** chọn **Phiên bản mới** → **Triển khai**.
+5. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy `{"ok":true,"service":"ovian-orders"}`.
+   Nếu thấy trang đăng nhập Google thì mục "Người có quyền truy cập" đã bị đổi — sửa lại thành
+   **Bất kỳ ai** trong cùng màn hình Quản lý các bản triển khai.
+6. **Đặt thử một đơn thật** trên website, xem nó có vào Sheet không, rồi xoá dòng đó đi.
+
+### Sau khi cập nhật, Sheet có thêm gì
+
+- **Chặn tối đa 3 đơn / 1 số điện thoại / 24 giờ.** Đổi số này bằng thuộc tính
+  `MAX_ORDERS_PER_PHONE_DAY` (đặt `0` để tắt).
+- **Trang tính "Chặn"**: thêm số điện thoại vào cột A là website từ chối mọi đơn mới từ số đó.
+  Xoá dòng để bỏ chặn.
+- Dòng sản phẩm mua thêm trong đơn có ghi chú **"(ưu đãi thêm -40%)"** để phân biệt với hàng
+  khách tự chọn.
 
 ## Lưu ý khi vận hành
 

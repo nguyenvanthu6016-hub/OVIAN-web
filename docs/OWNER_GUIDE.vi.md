@@ -49,7 +49,17 @@ Website **chỉ có giao tận nhà, thanh toán tiền mặt khi nhận hàng (
 
 ## 5b. Chống bot spam đơn
 
-Website tự chặn bot bằng nhiều lớp ẩn; khách thật không phải làm gì thêm. Mỗi số điện thoại đặt tối đa **3 đơn/24 giờ**. Muốn chặn hẳn một số, thêm vào trang tính **"Chặn"** trong Google Sheet. Xem [ANTI_SPAM.vi.md](ANTI_SPAM.vi.md).
+Phần này nằm trong Google Apps Script của Sheet đơn hàng, **không phải trong website**. Nó chỉ
+chạy sau khi anh/chị dán mã mới và triển khai lại.
+
+Khi đã chạy, Sheet sẽ:
+
+- Từ chối quá **3 đơn từ cùng một số điện thoại trong 24 giờ**.
+- Có trang tính **"Chặn"**: thêm số điện thoại vào cột A là chặn hẳn số đó.
+
+Các bước dán mã và triển khai lại: [GOOGLE_SHEETS_ORDERS.vi.md, mục "Cập nhật mã script"](GOOGLE_SHEETS_ORDERS.vi.md).
+Trong đó có một cảnh báo phải đọc: **đừng bấm "Tùy chọn triển khai mới"**, vì URL sẽ đổi và đơn
+hàng ngừng vào Sheet mà không báo lỗi gì.
 
 ## 5c. Ảnh phòng trên sơ đồ trang chủ
 

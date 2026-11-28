@@ -370,6 +370,17 @@ const HEADER_NOTES = {
   'Dữ liệu (không sửa)': 'Cột kỹ thuật: dữ liệu gốc của đơn, dùng cho trang tra cứu. Không sửa, không xoá.',
 };
 
+/**
+ * Chạy hàm này khi Sheet ĐÃ CÓ đơn hàng và chỉ cần tạo trang tính "Chặn".
+ *
+ * setup() bên dưới cố tình báo lỗi nếu đã có đơn, để không làm lệch cột của dữ liệu cũ. Vì vậy
+ * một shop đang chạy không thể dùng setup() để tạo trang "Chặn" — hàm này làm đúng việc đó và
+ * không đụng gì tới trang "Đơn hàng". Chạy lại nhiều lần cũng không sao.
+ */
+function taoTrangChan() {
+  setupBlocklist_(spreadsheet_());
+}
+
 /** Chạy một lần sau khi dán mã: tạo trang tính "Đơn hàng", tiêu đề, màu, ghi chú, định dạng. */
 function setup() {
   const ss = spreadsheet_();
