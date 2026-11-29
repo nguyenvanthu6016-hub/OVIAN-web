@@ -2,6 +2,34 @@
 
 Run date: 2026-11-04. Environment: Windows 11, Node 26.13, Chromium (Playwright 1.64.1), Next.js 16.4.2. **All results are Mock Mode.** Nothing has run against a real Sapo store or Sanity project (no credentials yet).
 
+## Buy now, and the trust points brought forward — 2026-11-29
+
+The owner read the live site and found two gaps: the 60-day return — their strongest trust
+point — appeared on the product page only as "see the returns policy", with no figure and no
+delivery time; and there was no way to buy without going through the basket.
+
+- 190 unit tests, 66 mock E2E (3 new), 42 live Sapo E2E.
+- "Mua ngay" adds the item and navigates to checkout. A test asserts the chosen quantity carries
+  over (2 × 129.000 = 258.000 at checkout) and that both AddToCart and InitiateCheckout still
+  fire, with Meta requests aborted in the test.
+- `returnDays` and the delivery span are now configuration, not prose: the product page lines,
+  the drawer title, the drawer body and the checkout all read the same values. The shipping and
+  returns copy is parameterised, so a change to the fee or the zones cannot leave stale numbers
+  in the product page text.
+
+Measured on a 375×812 phone, position of "Mua ngay" from the top of the document:
+
+  five promise lines above the buttons   978 px — below the fold
+  the same lines moved below the buttons 836 px
+
+Still 24px under the fold, which the gallery height accounts for; the sticky bar carries "Mua
+ngay" from the moment the main button scrolls away, so the action is never more than a thumb
+away. Reported rather than chased further, since closing the last 24px would mean dropping
+something the owner asked for.
+
+Not verified: nothing has run against production, and no real order has been placed through
+"Mua ngay".
+
 ## Messenger support — 2026-11-28
 
 The owner asked for Messenger chat connected to the OVIAN fanpage.

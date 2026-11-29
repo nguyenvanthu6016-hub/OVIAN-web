@@ -53,7 +53,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     content.siteSettings(locale).catch(() => null),
     content.shippingRules().catch(() => null),
   ]);
-  const promises = shopPromises(shippingRules);
+  const promises = shopPromises(shippingRules, settings?.returnDays);
   return (
     <html lang={locale} className={beVietnam.variable}>
       <body className="min-h-dvh">

@@ -31,11 +31,27 @@ export function PromoBar({ promises, locale, dict }: { promises: ShopPromises; l
   );
 }
 
-/** The same three sentences the product page and the cart use, so the shop says one thing. */
-export function promiseLines(p: ShopPromises, locale: Locale, dict: Pick<Dictionary, "promo">): string[] {
+/**
+ * What the shop promises, in one list so every surface says the same thing.
+ *
+ * `full` adds the two that matter most where a shopper is deciding on one product: how long the
+ * parcel takes, and how long they have to change their mind. They are left off the bar at the
+ * top of the page, which has to stay one line on a phone.
+ */
+export function promiseLines(
+  p: ShopPromises,
+  locale: Locale,
+  dict: Pick<Dictionary, "promo">,
+  opts: { full?: boolean } = {},
+): string[] {
   const out: string[] = [];
   if (p.shipFee !== null) out.push(t(dict.promo.shipFlat, { fee: formatPrice(p.shipFee, locale) }));
   if (p.freeFromItems !== null) out.push(t(dict.promo.shipFree, { count: p.freeFromItems }));
+  if (opts.full && p.deliveryRange) {
+    const [min, max] = p.deliveryRange;
+    out.push(min === max ? t(dict.promo.deliveryOneDay, { days: min }) : t(dict.promo.deliveryDays, { min, max }));
+  }
   if (p.voucherPercent !== null) out.push(t(dict.promo.voucher, { percent: p.voucherPercent }));
+  if (opts.full && p.returnDays !== null) out.push(t(dict.promo.returns, { days: p.returnDays }));
   return out;
 }

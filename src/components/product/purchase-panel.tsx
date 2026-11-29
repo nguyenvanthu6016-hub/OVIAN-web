@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product, Variant } from "@/lib/commerce/types";
 import type { Locale } from "@/lib/i18n/config";
@@ -7,6 +8,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import { cartActions, cartDrawer, pushRecent } from "@/lib/client/stores";
+import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
 import { QuantityStepper } from "@/components/cart/quantity";
 import { IconCheck, IconStar } from "@/components/ui/icons";
@@ -35,6 +37,7 @@ export interface ReviewSummary {
 }
 
 export function ProductPurchase({ product, locale, dict, reviews, promises = [] }: { product: Product; locale: Locale; dict: D; reviews?: ReviewSummary | null; promises?: string[] }) {
+  const router = useRouter();
   const [sel, setSel] = useState<Record<string, string>>(() => initialSelection(product));
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -80,7 +83,14 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
   const available = !!variant?.available;
   const low = available && max !== null && max <= 3;
 
-  const add = () => {
+  /**
+   * Put the item in the basket, then either show the basket or go straight to paying.
+   *
+   * "Mua ngay" is the same add — same AddToCart event, same quantity, same variant — and then a
+   * navigation instead of the drawer. Most of this shop's visitors arrive on one product from an
+   * ad and want that one thing; making them open a basket first is a step that only loses people.
+   */
+  const add = (then: "drawer" | "checkout" = "drawer") => {
     if (!variant || !available) return;
     track("AddToCart", {
       value: variant.price * qty,
@@ -103,6 +113,10 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
       },
       qty,
     );
+    if (then === "checkout") {
+      router.push(routes.checkout(locale));
+      return;
+    }
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
     cartDrawer.open();
@@ -174,23 +188,30 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
             {!available ? dict.product.soldOut : low ? t(dict.product.lowStock, { count: max! }) : dict.product.inStock}
           </p>
 
+          <div ref={mainBtn} className="mt-4 flex flex-wrap items-center gap-3">
+            <QuantityStepper id="pdp-qty" value={qty} onChange={setQty} max={max} labels={{ quantity: dict.product.quantity, decrease: dict.product.decrease, increase: dict.product.increase }} />
+            <Button size="lg" className="min-w-48 flex-1" disabled={!available} onClick={() => add("checkout")} data-testid="buy-now">
+              {available ? dict.product.buyNow : dict.product.soldOut}
+            </Button>
+          </div>
+          {available ? (
+            <Button size="lg" variant="secondary" className="mt-3 w-full" onClick={() => add("drawer")} data-testid="add-to-cart">
+              {added ? <><IconCheck size={20} /> {dict.product.added}</> : dict.product.addToCart}
+            </Button>
+          ) : null}
           {promises.length ? (
-            <ul className="mt-4 space-y-1" data-testid="product-promises">
+            /* Below the buttons, not above them: five lines of reassurance pushed "Mua ngay"
+               off the bottom of a phone screen, and a reason to buy is no use to someone who
+               has to scroll to find the way to buy. */
+            <ul className="mt-4 space-y-0.5" data-testid="product-promises">
               {promises.map((line) => (
-                <li key={line} className="flex items-start gap-2 text-small text-ink">
-                  <IconCheck size={16} className="mt-0.5 shrink-0 text-green" />
+                <li key={line} className="flex items-start gap-1.5 text-caption text-ink">
+                  <IconCheck size={14} className="mt-0.5 shrink-0 text-green" />
                   {line}
                 </li>
               ))}
             </ul>
           ) : null}
-
-          <div ref={mainBtn} className="mt-4 flex flex-wrap items-center gap-3">
-            <QuantityStepper id="pdp-qty" value={qty} onChange={setQty} max={max} labels={{ quantity: dict.product.quantity, decrease: dict.product.decrease, increase: dict.product.increase }} />
-            <Button size="lg" className="min-w-48 flex-1" disabled={!available} onClick={add} data-testid="add-to-cart">
-              {added ? <><IconCheck size={20} /> {dict.product.added}</> : available ? dict.product.addToCart : dict.product.soldOut}
-            </Button>
-          </div>
           <div className="mt-3">
             <WishlistButton variant="full" productId={product.id} name={product.name.value} labels={{ save: dict.product.save, saved: dict.product.saved }} />
           </div>
@@ -218,8 +239,8 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
             <p className="truncate text-caption text-ink-muted">{product.name.value}{variant && Object.keys(variant.options).length ? `, ${variant.title}` : ""}</p>
             <p className="text-small font-semibold">{variant ? formatPrice(variant.price, locale) : ""}</p>
           </div>
-          <Button size="lg" disabled={!available} onClick={add} tabIndex={showSticky ? 0 : -1}>
-            {available ? dict.product.addToCart : dict.product.soldOut}
+          <Button size="lg" disabled={!available} onClick={() => add("checkout")} tabIndex={showSticky ? 0 : -1} data-testid="sticky-buy-now">
+            {available ? dict.product.buyNow : dict.product.soldOut}
           </Button>
         </div>
       </div>

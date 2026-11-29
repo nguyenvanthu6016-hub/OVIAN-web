@@ -29,6 +29,7 @@ export function mockSiteSettings(locale: Locale): SiteSettings {
     contactPhone: "0900000000",
     zaloPhone: "0900000000",
     messengerPageId: "100000000000000",
+    returnDays: 60,
     social: [],
   };
 }

@@ -289,47 +289,56 @@ Số tiền giảm **luôn do máy chủ tính lại**, không lấy từ trình
 duyệt cũng không giảm được nhiều hơn mức trên. Mã và số tiền giảm được ghi vào Google Sheet ở
 hai cột **"Mã giảm giá"** và **"Giảm giá"** như mọi mã khác.
 
-## 6g. Bốn lời hứa hiện khắp web
+## 6g. Lời hứa bán hàng hiện khắp web
 
-Mục tiêu: khách vào tới trang thanh toán rồi thì phải chốt đơn, đừng bỏ giữa chừng.
+Mục tiêu: khách vào tới trang thanh toán rồi thì phải chốt đơn.
 
 ### Hiện ở đâu
 
 | Nơi | Nội dung |
 |---|---|
-| Thanh xanh trên cùng **mọi trang** | Ship 5.000 đ toàn quốc · Miễn ship từ 2 sản phẩm · Giảm thêm 10% ở bước thanh toán |
-| Dưới nút mua ở **trang sản phẩm** | Ba dòng trên, có dấu tích |
-| **Giỏ hàng**, dưới nút thanh toán | Ba dòng trên, chữ nhỏ |
+| Thanh xanh trên cùng **mọi trang** | Ship 5.000 đ · Miễn ship từ 2 sản phẩm · Giảm thêm 10% ở bước thanh toán |
+| **Trang sản phẩm**, ngay dưới nút mua | Năm dòng: ba dòng trên + **Giao trong 1–3 ngày** + **Đổi trả 60 ngày, không cần lý do** |
+| **Giỏ hàng**, dưới nút thanh toán | Năm dòng như trên |
 | **Trang thanh toán** | Thời gian giao theo miền + khối "Mua ở OVIAN yên tâm" |
 
 Tất cả đọc từ **cùng một chỗ cấu hình** mà máy chủ dùng để tính tiền. Tắt voucher thì dòng
-voucher tự biến mất, đổi phí ship thì mọi nơi đổi theo. Không thể quảng cáo một đằng tính một nẻo.
+voucher tự biến mất; đổi phí ship, số ngày giao hay số ngày đổi trả thì mọi nơi đổi theo.
+
+Năm dòng này nằm **dưới** hai nút mua chứ không phải trên. Đặt ở trên thì chúng đẩy nút "Mua
+ngay" rơi khỏi màn hình điện thoại — lý do để mua chẳng ích gì nếu khách phải cuộn mới thấy
+chỗ bấm mua.
+
+### Hai nút mua
+
+- **Mua ngay** (nút xanh đậm): thêm vào giỏ rồi đi **thẳng** tới trang thanh toán. Khách từ
+  quảng cáo thường chỉ muốn một món, nên bắt họ mở giỏ xem trước là một bước thừa làm rơi khách.
+- **Thêm vào giỏ** (nút viền): như cũ, mở ngăn giỏ hàng để mua tiếp món khác.
+- Thanh dính dưới màn hình điện thoại (hiện khi cuộn xuống) dùng **Mua ngay**.
+
+Cả hai đều bắn sự kiện `AddToCart` cho Meta như nhau — "Mua ngay" không làm mất dữ liệu quảng cáo.
 
 ### Miễn ship từ 2 sản phẩm
 
-Tính theo **tổng số lượng**, không phải số món khác nhau. Mua 2 cái cùng một món vẫn được miễn.
-Sản phẩm mua thêm (upsale) cũng được tính, vì nó nằm cùng một kiện hàng.
+Tính theo **tổng số lượng**, không phải số món khác nhau. Mua 2 cái cùng một món vẫn được.
+Sản phẩm mua thêm (upsale) cũng tính, vì nằm cùng kiện hàng.
 
 ### Thời gian giao
 
-Mỗi vùng giao hàng tự khai số ngày của mình, ngay cạnh mức phí của vùng đó:
+Mỗi vùng tự khai số ngày ngay cạnh mức phí của vùng đó, trong `src/lib/cms/ovian-content.ts`:
 
-- **Phía Nam** (TP.HCM, Đồng Nai, Cần Thơ…): 1–2 ngày
-- **Phía Bắc và miền Trung**: 2–3 ngày
+- **Phía Nam**: 1–2 ngày · **Phía Bắc và miền Trung**: 2–3 ngày
 
-Khi khách **chưa chọn tỉnh**, web ghi "Giao toàn quốc trong 1–3 ngày" — không hứa con số cụ thể
-khi chưa biết giao đi đâu.
+Trang sản phẩm chưa biết giao đi đâu nên ghi khoảng rộng nhất, **1–3 ngày**. Trang thanh toán
+khi khách đã chọn tỉnh thì ghi đúng con số của miền đó.
 
-Muốn đổi số ngày: sửa `deliveryDays` của vùng tương ứng trong `src/lib/cms/ovian-content.ts`.
+### Đổi trả 60 ngày
 
-### Khối "Mua ở OVIAN yên tâm"
+Số ngày nằm ở `returnDays` trong `src/lib/cms/ovian-content.ts`. Nó xuất hiện ở dòng cam kết
+trên trang sản phẩm, ở tên ngăn "Đổi trả 60 ngày", trong nội dung ngăn đó, và ở khối cam kết
+trang thanh toán — sửa một chỗ là đổi hết.
 
-Ba lo lắng khiến khách mua COD lần đầu bỏ giỏ: trả tiền trước khi thấy hàng, lỡ mua sai, và
-không biết hỏi ai. Khối này trả lời cả ba: COD, đổi trả 60 ngày (dẫn tới trang chính sách),
-và nút nhắn Zalo.
-
-**Chính sách 60 ngày không phải mới** — nó đã có trên trang chính sách từ trước, chỉ là khách
-không bao giờ đọc tới. Giờ nó nằm ngay cạnh nút đặt hàng.
+**Trang chính sách đổi trả vẫn phải sửa tay** nếu anh/chị đổi số ngày: nó là văn bản, nằm riêng.
 
 ## 7. Sửa nội dung
 

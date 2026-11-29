@@ -608,3 +608,42 @@ test("the checkout offers both ways to ask a question @mobile", async ({ page })
   await expect(trust.getByTestId("trust-zalo")).toHaveAttribute("href", /zalo\.me/);
   await expect(trust.getByTestId("trust-messenger")).toHaveAttribute("href", /^https:\/\/m\.me\/\d+$/);
 });
+
+test("Mua ngay goes straight to paying, and still reports the add @mobile", async ({ page }) => {
+  const attempted: string[] = [];
+  await page.route("**://*.facebook.{net,com}/**", (r) => { attempted.push(r.request().url()); return r.abort(); });
+  const queued = () => page.evaluate(() => (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue?.map((a) => String(a[1])) ?? []);
+
+  await page.goto("/vi/products/coc-su-trang-350ml");
+  await page.getByRole("button", { name: "Tăng số lượng" }).click();
+  await page.getByTestId("buy-now").click();
+
+  // One tap from the product to the payment page, with the chosen quantity carried over.
+  await page.waitForURL(/\/vi\/checkout/);
+  await expect(page.getByTestId("subtotal")).toContainText("258.000");
+
+  // Skipping the basket must not skip the events the shop buys its traffic on.
+  await expect.poll(queued).toContain("AddToCart");
+  await expect.poll(queued).toContain("InitiateCheckout");
+});
+
+test("the basket is still there for someone buying more than one thing @mobile", async ({ page }) => {
+  await addToCart(page, "coc-su-trang-350ml");
+  await addToCart(page, "chau-gom-men-mo");
+  await page.goto("/vi/cart");
+  // Scoped to the page: the cart drawer is mounted too and renders the same lines. Retrying
+  // form, because the basket is restored from storage only after hydration.
+  await expect(page.locator("main").getByTestId("cart-line")).toHaveCount(2);
+});
+
+test("the strongest reasons to buy are on the product page, not behind a link @mobile", async ({ page }) => {
+  await page.goto("/vi/products/coc-su-trang-350ml");
+  const promises = page.getByTestId("product-promises");
+  await expect(promises).toContainText("60 ngày");
+  await expect(promises).toContainText("1–3 ngày");
+
+  // And the drawer spells out the terms rather than sending the shopper to another page to find them.
+  const returns = page.locator("section[aria-labelledby='details-title'] details", { hasText: "Đổi trả 60 ngày" });
+  await returns.locator("summary").click();
+  await expect(returns).toContainText("không cần nêu lý do");
+});

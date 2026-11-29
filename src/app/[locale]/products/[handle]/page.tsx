@@ -10,7 +10,7 @@ import { promiseLines } from "@/components/layout/promo-bar";
 import { isAvailable, minPrice } from "@/lib/commerce/query";
 import { isLocale, type Locale } from "@/lib/i18n/config";
 import { getDictionary, t } from "@/lib/i18n/dictionaries";
-import { formatDate } from "@/lib/i18n/format";
+import { formatDate, formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
 import { jsonLd, localizedAlternates, ORG_ID, siteUrl } from "@/lib/seo";
 import { ProductGrid } from "@/components/product/product-card";
@@ -100,7 +100,13 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
   const description = parseDescription(p.description?.value);
   // What delivery costs and what the voucher takes off, said where the shopper decides rather
   // than two pages later. Read from the same config the checkout charges from.
-  const promises = promiseLines(shopPromises(await getContent().shippingRules().catch(() => null)), locale, d);
+  const content = getContent();
+  const [shippingRules, siteSettings] = await Promise.all([
+    content.shippingRules().catch(() => null),
+    content.siteSettings(locale).catch(() => null),
+  ]);
+  const promiseData = shopPromises(shippingRules, siteSettings?.returnDays);
+  const promises = promiseLines(promiseData, locale, d, { full: true });
   // Formatted here, not in the client panel: the panel would otherwise need the locale's rules.
   const ratingAvg = reviews?.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
   const reviewSummary = reviews?.length
@@ -189,11 +195,18 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
               </Disclosure>
             ) : null}
             <Disclosure title={d.product.shipping}>
-              <p className="text-small">{d.product.shippingBody}</p>
+              <p className="text-small">
+                {t(d.product.shippingBody, {
+                  min: promiseData.deliveryRange?.[0] ?? 1,
+                  max: promiseData.deliveryRange?.[1] ?? 3,
+                  fee: formatPrice(promiseData.shipFee ?? 0, locale),
+                  count: promiseData.freeFromItems ?? 2,
+                })}
+              </p>
             </Disclosure>
             <Disclosure title={d.product.returns}>
               <p className="text-small">
-                {d.product.returnsBody}{" "}
+                {t(d.product.returnsBody, { days: promiseData.returnDays ?? 60 })}{" "}
                 <Link href={routes.policy(locale, "doi-tra")} className="font-semibold text-green underline underline-offset-4">{d.product.returnsLink}</Link>
               </p>
             </Disclosure>

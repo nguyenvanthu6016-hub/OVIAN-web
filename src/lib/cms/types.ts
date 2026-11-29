@@ -43,6 +43,9 @@ export interface SiteSettings {
    * embeddable chat bubble down in May 2024, so a link out is the only supported route left.
    */
   messengerPageId?: string;
+  /** Days a customer has to return an order. Stated on the policy page; kept here so the
+   *  product page and the checkout can say it without the two drifting apart. */
+  returnDays?: number;
   /** Business details shown in the footer. */
   legal?: { name: LocalizedText; address?: string; taxId?: string };
   social: { label: string; url: string }[];

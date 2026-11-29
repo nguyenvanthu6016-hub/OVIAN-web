@@ -19,7 +19,12 @@ export default async function CartPage({ params }: PageProps<"/[locale]/cart">) 
   const d = getDictionary(locale);
   // One more item earns free delivery, and the voucher is waiting at the next step: the two
   // facts most likely to turn a full cart into an order.
-  const promises = promiseLines(shopPromises(await getContent().shippingRules().catch(() => null)), locale, d);
+  const content = getContent();
+  const [shippingRules, siteSettings] = await Promise.all([
+    content.shippingRules().catch(() => null),
+    content.siteSettings(locale).catch(() => null),
+  ]);
+  const promises = promiseLines(shopPromises(shippingRules, siteSettings?.returnDays), locale, d, { full: true });
   return (
     <div className="container-page page-x min-h-screen pb-8 pt-8">
       <h1 className="mb-8 text-display">{d.cart.title}</h1>
