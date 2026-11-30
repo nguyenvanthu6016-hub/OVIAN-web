@@ -647,3 +647,66 @@ test("the strongest reasons to buy are on the product page, not behind a link @m
   await returns.locator("summary").click();
   await expect(returns).toContainText("không cần nêu lý do");
 });
+
+/**
+ * "Mua từ 2 đèn còn 79.000 mỗi cái." The money, end to end: what the product page promises has
+ * to be what the checkout charges, and the voucher must stand down rather than silently fail.
+ */
+test.describe("a quantity offer", () => {
+  const LAMP = "den-ngu-mau-mua-nhieu";
+
+  test("is stated on the product page where the shopper decides @mobile", async ({ page }) => {
+    await page.goto(`/vi/products/${LAMP}`);
+    const offer = page.getByTestId("bulk-offer");
+    await expect(offer).toBeVisible();
+    await expect(offer).toContainText("Mua từ 2 cái");
+    await expect(offer).toContainText("79.000");
+    await expect(offer).toContainText("40.000"); // saved on two
+  });
+
+  test("one is the ordinary price; two drops every one to the offer price @mobile", async ({ page }) => {
+    await addToCart(page, LAMP);
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("subtotal")).toContainText("99.000");
+    await expect(page.getByTestId("bulk-line")).toBeHidden();
+
+    await page.goto("/vi/cart");
+    await page.getByRole("button", { name: "Tăng số lượng" }).first().click();
+    await page.goto("/vi/checkout");
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("subtotal")).toContainText("158.000");
+    await expect(page.getByTestId("bulk-line")).toBeVisible();
+    // Two items, so delivery is free too.
+    await expect(page.getByTestId("shipping")).toHaveText(/Miễn phí/);
+    await expect(page.getByTestId("total")).toContainText("158.000");
+  });
+
+  test("stands the voucher down instead of letting it quietly fail @mobile", async ({ page }) => {
+    await addToCart(page, LAMP);
+    await page.goto("/vi/cart");
+    await page.getByRole("button", { name: "Tăng số lượng" }).first().click();
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+
+    await expect(page.getByTestId("voucher-superseded")).toBeVisible();
+    await expect(page.getByTestId("voucher-apply")).toBeHidden();
+    await expect(page.getByTestId("discount")).toBeHidden();
+  });
+
+  test("reports the price it will actually charge to Meta @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    await page.goto(`/vi/products/${LAMP}`);
+    await page.getByRole("button", { name: "Tăng số lượng" }).click();
+    await page.getByTestId("add-to-cart").click();
+    const value = await page.evaluate(() => {
+      const q = (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue ?? [];
+      const e = q.find((a) => String(a[1]) === "AddToCart");
+      return (e?.[2] as { value?: number } | undefined)?.value;
+    });
+    // 2 × 79.000, not 2 × 99.000: the shelf price is not what this basket costs.
+    expect(value).toBe(158_000);
+  });
+});

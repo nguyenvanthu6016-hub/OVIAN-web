@@ -340,6 +340,58 @@ trang thanh toán — sửa một chỗ là đổi hết.
 
 **Trang chính sách đổi trả vẫn phải sửa tay** nếu anh/chị đổi số ngày: nó là văn bản, nằm riêng.
 
+## 6h. Ưu đãi mua nhiều (giá rẻ hơn khi mua từ N cái)
+
+Đang chạy: **đèn cắm ngủ 0.3W (SKU `DEN-ST-LN04`) — mua từ 2 cái, mỗi cái 79.000 đ** thay vì
+99.000. Chạy liên tục cho tới khi chủ shop bảo dừng.
+
+### Khách thấy gì
+
+| Nơi | Nội dung |
+|---|---|
+| Trang sản phẩm, ngay dưới giá | Khung viền vàng: "Mua từ 2 cái: 79.000 ₫/cái — tiết kiệm 40.000 ₫" |
+| Giỏ hàng và trang thanh toán | Dòng sản phẩm ghi "Đã áp ưu đãi mua nhiều", giá đã là 79.000 |
+| Trang thanh toán | Thẻ voucher biến mất, thay bằng câu giải thích |
+
+### Không cộng với voucher
+
+Theo quyết định ngày 30/11/2026: đơn đã hưởng ưu đãi mua nhiều thì **không dùng thêm mã giảm
+giá**. Thay vì để khách bấm voucher rồi chẳng thấy gì thay đổi, trang thanh toán ẩn thẻ voucher
+đi và ghi rõ: *"Đơn này đang hưởng ưu đãi mua nhiều, nên không cộng thêm mã giảm giá."*
+
+Ví dụ: 2 đèn = **158.000 đ**, miễn ship, khách trả đúng 158.000.
+
+### Thêm, sửa hoặc dừng ưu đãi
+
+Tất cả nằm trong một bảng ở `src/lib/checkout/quantity-breaks.ts`:
+
+```
+{ sku: "DEN-ST-LN04", minQuantity: 2, unitPrice: 79_000 },
+```
+
+- **Thêm sản phẩm khác**: thêm một dòng, điền đúng SKU trong Sapo.
+- **Đổi giá hoặc số lượng**: sửa số trong dòng đó.
+- **Dừng**: xoá dòng đó đi.
+
+Ba việc này đều **cần deploy**. Báo người làm web.
+
+### Hai điều đã tính sẵn
+
+**Không bao giờ bán đắt hơn vì mua nhiều.** Nếu sau này anh/chị hạ giá bán xuống dưới 79.000,
+ưu đãi tự ngừng áp thay vì đẩy giá khách lên.
+
+**Giá do máy chủ tính.** Trình duyệt chỉ gửi số lượng; giá 79.000 được tra ở máy chủ. Khách
+nghịch trong trình duyệt không mua rẻ hơn được.
+
+### ⚠️ Một điểm cần anh/chị để ý
+
+Giá mới **99.000 đ** thiếu đúng **1.000 đ** so với mức tối thiểu **100.000 đ** của voucher giảm
+10%. Nghĩa là khách mua **một** đèn sẽ thấy dòng *"Mua thêm 1.000 ₫ nữa để dùng được ưu đãi này"*
+— trông hơi kỳ.
+
+Hai cách xử lý, anh/chị chọn: để giá **100.000 đ** thay vì 99.000, hoặc hạ mức tối thiểu của
+voucher xuống 99.000. Cách thứ hai cần deploy.
+
 ## 7. Sửa nội dung
 
 Nội dung các trang (Câu chuyện OVIAN, chính sách giao hàng, đổi trả, bảo mật, điều khoản, câu hỏi thường gặp, phí giao hàng theo vùng, số điện thoại, mạng xã hội) nằm trong một file mã nguồn duy nhất: `src/lib/cms/ovian-content.ts`. Muốn sửa, báo người quản trị website; sau khi sửa phải build và khởi động lại.

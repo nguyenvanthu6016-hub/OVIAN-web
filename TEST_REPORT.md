@@ -2,6 +2,36 @@
 
 Run date: 2026-11-04. Environment: Windows 11, Node 26.13, Chromium (Playwright 1.64.1), Next.js 16.4.2. **All results are Mock Mode.** Nothing has run against a real Sapo store or Sanity project (no credentials yet).
 
+## Quantity offer: two lamps at 79.000 each — 2026-11-30
+
+Per-product quantity break, keyed on the Sapo SKU so one more line adds the next product.
+Owner's decisions: it does not stack with the voucher, and it runs until withdrawn by hand.
+
+- 203 unit tests (14 new: the offer table, and the money in priceCart).
+- 74 mock E2E (4 new) and 42 live Sapo E2E.
+- The sample catalogue gained a product carrying the real SKU, so the browser tests exercise the
+  production rule rather than a parallel one invented for them.
+- Verified against the live Sapo catalogue at 375px: the real product page shows
+  "Mua từ 2 cái: 79.000 ₫/cái — tiết kiệm 40.000 ₫" under its 99.000 ₫ price.
+
+Two faults caught while building, both on the honesty of what the shopper is shown:
+
+The checkout summary was rendering line prices from the browser's own cart copy, not from the
+server's quote. With a quantity offer that would have shown 99.000 a line while charging 79.000.
+It now renders the server's line, so the figure read is the figure charged.
+
+A refused voucher is explained rather than left silent. Tapping a voucher that does nothing is
+worse than not offering it, so the card is replaced by a sentence saying the order is already on
+a quantity offer.
+
+A test also pinned something worth the owner knowing: at 99.000, one lamp is a thousand đồng
+short of the voucher's 100.000 minimum, so a single-lamp basket is told to "add 1.000 ₫ more".
+
+Pixel: AddToCart now reports the price that will actually be charged (2 × 79.000, not
+2 × 99.000). A test asserts that value. Nothing touches the CSP or the snippet.
+
+Not verified: nothing has run against production, and no real order has carried the offer.
+
 ## Buy now, and the trust points brought forward — 2026-11-29
 
 The owner read the live site and found two gaps: the 60-day return — their strongest trust

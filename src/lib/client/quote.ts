@@ -46,6 +46,7 @@ export function describeChange(c: QuoteChange, locale: Locale, d: Pick<Dictionar
     case "removed": return t(d.checkout.changeStock, { name: c.name });
     case "quantity": return t(d.checkout.changeQty, { name: c.name, count: c.to });
     case "coupon":
+      if (c.reason === "bulk-active") return t(d.cart.couponBulkActive, { code: c.code });
       return c.reason === "min-subtotal"
         ? t(d.cart.couponMinSubtotal, { code: c.code, amount: formatPrice(c.minSubtotal ?? 0, locale) })
         : t(d.cart.couponInvalid, { code: c.code });

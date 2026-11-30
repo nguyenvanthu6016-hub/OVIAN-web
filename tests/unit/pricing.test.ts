@@ -219,3 +219,67 @@ describe("free delivery from two items", () => {
     expect(q.shipping).toMatchObject({ status: "pickup", fee: 0 });
   });
 });
+
+/**
+ * "Mua từ 2 đèn còn 79.000 mỗi cái." The money, so it is pinned here rather than inferred from
+ * the screen. The offer is on SKU DEN-ST-LN04; variant "d" below carries that SKU.
+ */
+describe("a quantity offer", () => {
+  const bulkVariant: Variant = { id: "d", sku: "DEN-ST-LN04", title: "d", options: {}, price: 99_000, compareAtPrice: 110_000, available: true, inventoryQuantity: 50 };
+  const withBulk = new Map(variants);
+  withBulk.set("d", { product: { ...item("d", 99_000, 50).product, variants: [bulkVariant] } as Product, variant: bulkVariant });
+  const voucher = { code: "GIAM10", kind: "percentage" as const, value: 10, minSubtotal: 100_000, maxDiscount: 12_000 };
+  const price = (quantity: number, couponCode?: string) =>
+    priceCart({
+      lines: [{ variantId: "d", quantity }], variants: withBulk,
+      coupon: couponCode ? voucher : null, couponCode: couponCode ?? null,
+      fulfillment: "delivery", provinceCode: "ha-noi", shippingRules: { ...rules, promoFee: 5000, freeFromItems: 2 },
+    });
+
+  it("charges the shop price for one", () => {
+    const q = price(1);
+    expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 99_000 });
+    expect(q.lines[0]?.bulk).toBeUndefined();
+    expect(q.bulkSavings).toBe(0);
+  });
+
+  it("drops every one to 79.000 from two", () => {
+    const q = price(2);
+    expect(q.lines[0]).toMatchObject({ unitPrice: 79_000, lineTotal: 158_000, bulk: true, listUnitPrice: 99_000 });
+    expect(q.bulkSavings).toBe(40_000);
+    // Two items, so delivery is free as well.
+    expect(q.shippingFee).toBe(0);
+    expect(q.total).toBe(158_000);
+  });
+
+  it("applies to every one of three, not just the first two", () => {
+    const q = price(3);
+    expect(q.lines[0]?.lineTotal).toBe(237_000);
+    expect(q.bulkSavings).toBe(60_000);
+  });
+
+  it("refuses the voucher on top, and says why", () => {
+    const q = price(2, "GIAM10");
+    expect(q.discount).toBe(0);
+    expect(q.coupon).toBeNull();
+    expect(q.changes).toContainEqual({ kind: "coupon", code: "GIAM10", reason: "bulk-active" });
+    expect(q.total).toBe(158_000);
+  });
+
+  it("turns the voucher down on one lamp for being a thousand đồng short, not for the offer", () => {
+    // 99.000 against a 100.000 minimum. Worth pinning: the reason the shopper is given has to be
+    // "add a little more", not "you are already on an offer", or they will not know what to do.
+    const q = price(1, "GIAM10");
+    expect(q.coupon).toBeNull();
+    expect(q.changes).toContainEqual({ kind: "coupon", code: "GIAM10", reason: "min-subtotal", minSubtotal: 100_000 });
+  });
+
+  it("leaves the voucher alone for a basket with no quantity offer in it", () => {
+    const q = priceCart({
+      lines: [{ variantId: "b", quantity: 1 }], variants: withBulk, coupon: voucher, couponCode: "GIAM10",
+      fulfillment: "delivery", provinceCode: "ha-noi", shippingRules: rules,
+    });
+    expect(q.coupon?.code).toBe("GIAM10");
+    expect(q.discount).toBe(12_000);
+  });
+});

@@ -1,12 +1,13 @@
 import type { Coupon, FulfillmentMethod, OrderLine, Product, Variant } from "@/lib/commerce/types";
 import { quoteShipping, type ShippingQuote, type ShippingRuleSet } from "./shipping";
 import { isUpsellEligible, upsellUnitPrice, type UpsellQuantity } from "./upsell";
+import { bulkUnitPrice } from "./quantity-breaks";
 
 export type QuoteChange =
   | { kind: "price"; variantId: string; name: string; from: number; to: number }
   | { kind: "removed"; variantId: string; name: string }
   | { kind: "quantity"; variantId: string; name: string; from: number; to: number }
-  | { kind: "coupon"; code: string; reason: "invalid" | "min-subtotal"; minSubtotal?: number };
+  | { kind: "coupon"; code: string; reason: "invalid" | "min-subtotal" | "bulk-active"; minSubtotal?: number };
 
 export interface Quote {
   lines: OrderLine[];
@@ -19,6 +20,8 @@ export interface Quote {
   changes: QuoteChange[];
   /** Set when the upsell offer was accepted and honoured: that line is cheaper and delivery is free. */
   upsell: { variantId: string; quantity: number } | null;
+  /** Total taken off by quantity offers, across every line that earned one. */
+  bulkSavings: number;
   /** false when the order cannot be placed as-is (empty after changes, or delivery unavailable) */
   orderable: boolean;
 }
@@ -60,6 +63,9 @@ export function priceCart(input: PricingInput): Quote {
     if (l.seenPrice !== undefined && l.seenPrice !== variant.price) {
       changes.push({ kind: "price", variantId, name: product.name.value, from: l.seenPrice, to: variant.price });
     }
+    // "Mua từ 2 cái còn 79.000": looked up here from the quantity, never sent by the browser.
+    const bulk = bulkUnitPrice(variant.sku, quantity, variant.price);
+    const unitPrice = bulk ?? variant.price;
     lines.push({
       variantId,
       productId: product.id,
@@ -67,9 +73,10 @@ export function priceCart(input: PricingInput): Quote {
       name: product.name.value,
       variantTitle: Object.keys(variant.options).length ? variant.title : "",
       quantity,
-      unitPrice: variant.price,
-      ...(variant.compareAtPrice && variant.compareAtPrice > variant.price ? { compareAtPrice: variant.compareAtPrice } : {}),
-      lineTotal: variant.price * quantity,
+      unitPrice,
+      ...(variant.compareAtPrice && variant.compareAtPrice > unitPrice ? { compareAtPrice: variant.compareAtPrice } : {}),
+      ...(bulk !== null ? { bulk: true as const, listUnitPrice: variant.price } : {}),
+      lineTotal: unitPrice * quantity,
     });
   }
 
@@ -106,10 +113,17 @@ export function priceCart(input: PricingInput): Quote {
 
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
 
+  // Decided with the owner on 2026-11-30: a basket already on a quantity offer does not also
+  // take the voucher. One discount at a time, and the checkout says so rather than letting the
+  // shopper tap a voucher that quietly does nothing.
+  const bulkSavings = lines.reduce((s, l) => s + (l.bulk && l.listUnitPrice ? (l.listUnitPrice - l.unitPrice) * l.quantity : 0), 0);
+  const bulkActive = bulkSavings > 0;
+
   let coupon: Quote["coupon"] = null;
   if (input.couponCode) {
     const c = input.coupon;
-    if (!c) changes.push({ kind: "coupon", code: input.couponCode, reason: "invalid" });
+    if (bulkActive) changes.push({ kind: "coupon", code: input.couponCode, reason: "bulk-active" });
+    else if (!c) changes.push({ kind: "coupon", code: input.couponCode, reason: "invalid" });
     else if (subtotal < c.minSubtotal) changes.push({ kind: "coupon", code: c.code, reason: "min-subtotal", minSubtotal: c.minSubtotal });
     else {
       let discount = 0;
@@ -134,5 +148,5 @@ export function priceCart(input: PricingInput): Quote {
   const total = subtotal - discount + shippingFee;
   const orderable = lines.length > 0 && (shipping.status === "ok" || shipping.status === "pickup");
 
-  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, orderable };
+  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, orderable };
 }

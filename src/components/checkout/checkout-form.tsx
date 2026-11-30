@@ -246,7 +246,9 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   const busy = status.kind === "submitting" || status.kind === "processing";
   const locked = busy || status.kind === "unknown";
   const ship = quote?.shipping;
-  const originalByVariant = new Map(quote?.lines.map((l) => [l.variantId, l.compareAtPrice]) ?? []);
+  // The summary shows the server's own line, not the browser's copy: a quantity offer changes
+  // the unit price, and a shopper must never read one figure here and be charged another.
+  const pricedByVariant = new Map(quote?.lines.map((l) => [l.variantId, l]) ?? []);
   // The server decides whether the offer actually applied; the button only records the intent.
   const upsellLine = quote?.lines.find((l) => l.upsell) ?? null;
   const shippingLabel: string | number =
@@ -373,16 +375,26 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             <Link href={routes.cart(locale)} className="text-caption font-semibold text-green underline underline-offset-4">{dict.checkout.edit}</Link>
           </div>
           <ul className="space-y-3">
-            {cart.lines.map((l) => (
-              <li key={l.variantId} className="flex min-w-0 gap-3 text-small">
-                {l.image ? <Image src={l.image} alt="" width={56} height={56} unoptimized={l.image.endsWith(".svg")} className="size-14 shrink-0 rounded-sm object-cover" /> : null}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{l.name}</span>
-                  <span className="text-caption text-ink-muted">{[l.variantTitle, `× ${l.quantity}`].filter(Boolean).join(" ")}</span>
-                </span>
-                <SummaryLinePrice price={l.price} compareAt={originalByVariant.get(l.variantId) ?? l.compareAt} quantity={l.quantity} locale={locale} dict={dict} />
-              </li>
-            ))}
+            {cart.lines.map((l) => {
+              const priced = pricedByVariant.get(l.variantId);
+              return (
+                <li key={l.variantId} className="flex min-w-0 gap-3 text-small">
+                  {l.image ? <Image src={l.image} alt="" width={56} height={56} unoptimized={l.image.endsWith(".svg")} className="size-14 shrink-0 rounded-sm object-cover" /> : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{l.name}</span>
+                    <span className="text-caption text-ink-muted">{[l.variantTitle, `× ${priced?.quantity ?? l.quantity}`].filter(Boolean).join(" ")}</span>
+                    {priced?.bulk ? <span className="block text-caption font-semibold text-green" data-testid="bulk-line">{dict.checkout.bulkApplied}</span> : null}
+                  </span>
+                  <SummaryLinePrice
+                    price={priced?.unitPrice ?? l.price}
+                    compareAt={priced?.compareAtPrice ?? l.compareAt}
+                    quantity={priced?.quantity ?? l.quantity}
+                    locale={locale}
+                    dict={dict}
+                  />
+                </li>
+              );
+            })}
             {upsellLine ? (
               <li className="flex min-w-0 gap-3 rounded-sm bg-surface p-2 text-small" data-testid="upsell-line">
                 {offer?.image ? (
@@ -400,7 +412,11 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             ) : null}
           </ul>
 
-          {voucher && quote ? (
+          {voucher && quote && quote.bulkSavings > 0 ? (
+            <p className="rounded-sm border border-yellow bg-surface px-4 py-3 text-small text-ink-muted" data-testid="voucher-superseded">
+              {dict.checkout.voucherSuperseded}
+            </p>
+          ) : voucher && quote ? (
             <VoucherCard
               voucher={voucher}
               subtotal={quote.subtotal}

@@ -117,6 +117,17 @@ export const mockProducts: MockProduct[] = [
     tags: ["material:giay", "material:thep", "color:trang"], createdAt: "2026-10-01", related: ["p-1001", "p-1013"],
   },
   {
+    // Carries the real SKU on purpose: it is the one the quantity offer is keyed on, so the
+    // browser tests exercise the production rule rather than a parallel one invented for them.
+    id: "p-1099", handle: "den-ngu-mau-mua-nhieu", vi: "Đèn ngủ mẫu (ưu đãi mua nhiều)", en: "Sample night light (quantity offer)",
+    summaryVi: "Sản phẩm mẫu để thử ưu đãi mua từ 2.", summaryEn: "Sample product for the quantity offer.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-bed"], shape: "lamp", tones: ["ivory"], options: [],
+    variants: [{ id: "v-1099-1", sku: "DEN-ST-LN04", options: {}, price: 99000, compareAt: 110000, stock: 50, tone: "ivory" }],
+    material: C("Nhựa", "Plastic"), dimensions: "7 × 7 cm",
+    tags: ["color:trang"], createdAt: "2026-11-01",
+  },
+  {
     id: "p-1004", handle: "chau-gom-men-mo", vi: "Chậu gốm men mờ", en: "Matte glazed ceramic pot",
     summaryVi: "Có lỗ thoát nước và đĩa lót.", summaryEn: "With a drainage hole and saucer.",
     descVi: "Gốm Bát Tràng nung 1.200 °C, men mờ. Kèm đĩa lót cùng màu.",

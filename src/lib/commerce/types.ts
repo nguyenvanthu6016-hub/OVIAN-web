@@ -176,6 +176,10 @@ export interface OrderLine {
   compareAtPrice?: number;
   /** true when this line came from the checkout upsell, priced at the deeper discount. */
   upsell?: true;
+  /** true when the quantity earned a cheaper unit price; `unitPrice` is already that price. */
+  bulk?: true;
+  /** The shop's ordinary price for one, kept so the saving can be shown. */
+  listUnitPrice?: number;
   lineTotal: number;
 }
 

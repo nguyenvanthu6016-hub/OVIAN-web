@@ -10,6 +10,7 @@ import { formatPrice } from "@/lib/i18n/format";
 import { cartActions, cartDrawer, pushRecent } from "@/lib/client/stores";
 import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
+import { breakForSku, bulkSaving, bulkUnitPrice } from "@/lib/checkout/quantity-breaks";
 import { QuantityStepper } from "@/components/cart/quantity";
 import { IconCheck, IconStar } from "@/components/ui/icons";
 import { Badge, Button, Price, cx } from "@/components/ui/primitives";
@@ -34,6 +35,13 @@ export interface ReviewSummary {
   average: number;
   /** Pre-formatted on the server: the locale's own decimal mark. */
   averageText: string;
+}
+
+export interface BulkOffer {
+  minQuantity: number;
+  unitPrice: number;
+  /** Saving per item against the shop's own price. */
+  saving: number;
 }
 
 export function ProductPurchase({ product, locale, dict, reviews, promises = [] }: { product: Product; locale: Locale; dict: D; reviews?: ReviewSummary | null; promises?: string[] }) {
@@ -79,6 +87,12 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
     return m;
   }, [product, sel]);
 
+  // Read from the selected variant, so a product whose variants differ says the right thing.
+  const offer = breakForSku(variant?.sku);
+  const bulkOffer: BulkOffer | null =
+    offer && variant && offer.unitPrice < variant.price
+      ? { minQuantity: offer.minQuantity, unitPrice: offer.unitPrice, saving: bulkSaving(variant.sku, variant.price) }
+      : null;
   const max = variant?.inventoryQuantity ?? null;
   const available = !!variant?.available;
   const low = available && max !== null && max <= 3;
@@ -92,8 +106,11 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
    */
   const add = (then: "drawer" | "checkout" = "drawer") => {
     if (!variant || !available) return;
+    // The quantity offer is applied by the server, so the value Meta is told has to be the one
+    // the shopper will be charged, not the shelf price multiplied out.
+    const unit = bulkUnitPrice(variant.sku, qty, variant.price) ?? variant.price;
     track("AddToCart", {
-      value: variant.price * qty,
+      value: unit * qty,
       currency: "VND",
       content_ids: [variant.id],
       content_type: "product",
@@ -182,6 +199,17 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
               </div>
             </fieldset>
           ))}
+
+          {bulkOffer ? (
+            <p className="mt-3 rounded-sm border border-yellow bg-surface-alt px-3 py-2 text-small" data-testid="bulk-offer">
+              <span className="font-semibold text-green">
+                {t(dict.product.bulkOffer, { count: bulkOffer.minQuantity, price: formatPrice(bulkOffer.unitPrice, locale) })}
+              </span>
+              {bulkOffer.saving > 0 ? (
+                <span className="text-ink-muted">{" "}{t(dict.product.bulkSaving, { amount: formatPrice(bulkOffer.saving * bulkOffer.minQuantity, locale) })}</span>
+              ) : null}
+            </p>
+          ) : null}
 
           <p className={cx("mt-5 flex items-center gap-2 text-small", available ? "text-green" : "text-danger")} aria-live="polite">
             <span aria-hidden="true" className={cx("size-2 rounded-full", available ? "bg-green" : "bg-danger")} />
