@@ -392,6 +392,60 @@ Giá mới **99.000 đ** thiếu đúng **1.000 đ** so với mức tối thiể
 Hai cách xử lý, anh/chị chọn: để giá **100.000 đ** thay vì 99.000, hoặc hạ mức tối thiểu của
 voucher xuống 99.000. Cách thứ hai cần deploy.
 
+## 6i. Ô chứng nhận trên trang sản phẩm
+
+Trang sản phẩm có mục **"Chứng nhận an toàn điện của sản phẩm"**, nằm sau phần thông tin sản
+phẩm và trước phần đánh giá. Mỗi giấy là một thẻ nhỏ; bấm vào mở ảnh đầy đủ ở tab mới, khách
+phóng to đọc được.
+
+**Sản phẩm không có giấy thì không hiện mục này** — không phải ô trống. Một ô trống làm khách
+nghi ngờ hơn là không có ô.
+
+### Đang gắn cho 7 sản phẩm
+
+Toàn bộ đèn cảm biến hàng mới, trừ `[Hàng 99%]` theo đúng yêu cầu ngày 01/12/2026. Khai báo
+trong `src/lib/product/certificates.ts`, khớp theo **mã SKU** trước, nếu sản phẩm chưa có SKU
+thì khớp theo **đường dẫn web**.
+
+### Bốn giấy, và mỗi giấy thực chất chứng nhận gì
+
+| Thẻ | Giấy | Chứng nhận điều gì |
+|---|---|---|
+| `CE` | Công bố hợp chuẩn EU (model GY005) | **An toàn điện (LVD)** + EMC + RoHS |
+| `ETL` | Intertek, UL 1786 / CSA C22.2 #256 | **An toàn điện** |
+| `EMC` | Waltek (model GY063–GY140) | Chỉ nhiễu điện từ |
+| `EMC` | Waltek (model BBL-TW-UK) | Chỉ nhiễu điện từ |
+
+**EMC không phải an toàn điện** — nó là chống nhiễu sóng. Nên mỗi thẻ ghi rõ loại của mình,
+không gộp chung thành "an toàn". Nói quá về chứng nhận an toàn của thiết bị cắm điện là chỗ
+rủi ro nhất, nên web nói đúng từng giấy.
+
+### Đã che những gì
+
+Theo yêu cầu giữ kín nhà cung cấp:
+
+- **Giấy Waltek GY**: tên và địa chỉ công ty xin cấp.
+- **Giấy Waltek BBL**: tên + địa chỉ công ty xin cấp và nhà sản xuất.
+- **Giấy Intertek**: hai khối địa chỉ (tên đã được che sẵn từ ảnh gốc).
+- **Công bố EU**: địa chỉ và email của đại diện uỷ quyền tại EU.
+
+**Vẫn còn hiện** (cố ý): số hiệu giấy, tên phòng thí nghiệm, danh sách model, và dòng
+"Zhongshan City, Guangdong Province" — đây là tỉnh thành, không phải địa chỉ đường. Che nốt
+những thứ này thì giấy không còn kiểm chứng được và trông như bị chỉnh sửa.
+
+### ⚠️ Việc còn tồn: đối chiếu model
+
+Ba giấy thuộc dòng model **GY**, giấy thứ tư thuộc model **BBL-TW-UK**. Một sản phẩm không thể
+đồng thời là cả hai. Hiện cả 7 sản phẩm đang gắn cả 4 giấy theo yêu cầu của chủ shop.
+
+Khi anh/chị có bảng đối chiếu model từ nhà cung cấp, báo người làm web để gắn đúng giấy cho
+đúng sản phẩm — mỗi sản phẩm sửa một dòng.
+
+### Thêm giấy mới hoặc sản phẩm mới
+
+Gửi ảnh cho người làm web kèm: sản phẩm nào, và cần che chỗ nào. Ảnh càng nét càng tốt —
+**file PDF gốc là tốt nhất**; ảnh chụp màn hình nhỏ thì khách phóng to sẽ mờ.
+
 ## 7. Sửa nội dung
 
 Nội dung các trang (Câu chuyện OVIAN, chính sách giao hàng, đổi trả, bảo mật, điều khoản, câu hỏi thường gặp, phí giao hàng theo vùng, số điện thoại, mạng xã hội) nằm trong một file mã nguồn duy nhất: `src/lib/cms/ovian-content.ts`. Muốn sửa, báo người quản trị website; sau khi sửa phải build và khởi động lại.

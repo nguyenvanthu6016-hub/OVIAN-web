@@ -335,3 +335,33 @@ test.describe("the product page a shopper actually reads", () => {
     expect(bg === "rgba(0, 0, 0, 0)" || bg === "transparent", `note still has a background: ${bg}`).toBe(true);
   });
 });
+
+test.describe("safety certificates", () => {
+  test("a sensor light shows its documents, each openable @mobile", async ({ page }) => {
+    await page.goto(`/vi/products/${NIGHT_LIGHT}`);
+    const section = page.locator("section[aria-labelledby='certs-title']");
+    await expect(section.getByRole("heading", { name: /Chứng nhận an toàn điện/ })).toBeVisible();
+
+    const cards = page.getByTestId("certificates").getByRole("link");
+    await expect(cards).toHaveCount(4);
+    for (const card of await cards.all()) {
+      await expect(card).toHaveAttribute("href", /^\/certificates\/.+\.png$/);
+      await expect(card).toHaveAttribute("target", "_blank");
+    }
+
+    // Two of the four are EMC only; the cards must not pass them off as safety testing.
+    await expect(page.getByTestId("certificates")).toContainText("Nhiễu điện từ");
+    await expect(page.getByTestId("certificates")).toContainText("UL 1786");
+
+    // The document itself has to be reachable, not just linked.
+    const href = await cards.first().getAttribute("href");
+    const res = await page.request.get(href!);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("image");
+  });
+
+  test("a product with no documents shows no section at all @mobile", async ({ page }) => {
+    await page.goto("/vi/products/bong-den-led-9w-dui-e27-anh-sang-vang-am-den-trang-tri-noi-ngoai-that");
+    await expect(page.locator("section[aria-labelledby='certs-title']")).toHaveCount(0);
+  });
+});

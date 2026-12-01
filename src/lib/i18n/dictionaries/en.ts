@@ -133,6 +133,8 @@ export const en: typeof vi = {
     returnsLink: "Returns policy",
     related: "Used together in this space",
     recentlyViewed: "Recently viewed",
+    certificates: "Electrical safety certification",
+    certificatesNote: "Tap a document to see it in full. The manufacturer's name and address are redacted.",
     reviews: "Reviews",
     reviewsCount: "{count} reviews",
     reviewsAverage: "Average {rating} / 5",

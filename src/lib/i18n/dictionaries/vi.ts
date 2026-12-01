@@ -131,6 +131,8 @@ export const vi = {
     returnsLink: "Chính sách đổi trả",
     related: "Dùng cùng trong không gian này",
     recentlyViewed: "Bạn vừa xem",
+    certificates: "Chứng nhận an toàn điện của sản phẩm",
+    certificatesNote: "Bấm vào từng giấy để xem bản đầy đủ. Tên và địa chỉ nhà sản xuất đã được che theo yêu cầu bảo mật nhà cung cấp.",
     reviews: "Đánh giá",
     reviewsCount: "{count} đánh giá",
     reviewsAverage: "Trung bình {rating} / 5",

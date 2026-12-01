@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCommerce, CommerceUnavailableError, type Product, type Review } from "@/lib/commerce";
 import { parseDescription, type DescriptionLine } from "@/lib/product/description";
 import { importedReviews } from "@/lib/product/reviews";
+import { certificatesFor } from "@/lib/product/certificates";
 import { getContent } from "@/lib/cms";
 import { shopPromises } from "@/lib/checkout/promises";
 import { promiseLines } from "@/components/layout/promo-bar";
@@ -98,6 +99,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
   ];
   // The seller's blob becomes an intro plus drawers the shopper opens when they want the detail.
   const description = parseDescription(p.description?.value);
+  const certificates = certificatesFor([p.variants[0]?.sku, p.handle], locale);
   // What delivery costs and what the voucher takes off, said where the shopper decides rather
   // than two pages later. Read from the same config the checkout charges from.
   const content = getContent();
@@ -213,6 +215,34 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
           </div>
         </div>
       </section>
+
+      {certificates.length ? (
+        /* Put where a shopper deciding on a mains-powered lamp will meet it: after the detail,
+           before the reviews. Each card names what its own document covers, because two of these
+           are EMC — radio interference — and saying otherwise would overstate them. */
+        <section className="mt-16 grid gap-6 border-t border-line pt-10 lg:grid-cols-12" aria-labelledby="certs-title">
+          <h2 id="certs-title" className="text-heading lg:col-span-4">{d.product.certificates}</h2>
+          <div className="lg:col-span-8">
+            <ul className="flex flex-wrap gap-3" data-testid="certificates">
+              {certificates.map((c) => (
+                <li key={c.id}>
+                  <a
+                    href={c.image.src}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-full w-36 flex-col gap-1 rounded-sm border border-line bg-surface-alt p-3 transition-colors hover:border-green focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+                  >
+                    <span className="inline-flex w-fit rounded-sm border border-green/40 px-1.5 py-0.5 text-caption font-semibold text-green">{c.badge}</span>
+                    <span className="text-caption font-semibold text-ink">{c.label}</span>
+                    <span className="text-caption text-ink-muted">{c.scopeText}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-caption text-ink-muted">{d.product.certificatesNote}</p>
+          </div>
+        </section>
+      ) : null}
 
       {/* Reviews come before the suggestions: a shopper deciding on THIS product should not have
           to scroll past four other products to find out what buyers thought of it. */}

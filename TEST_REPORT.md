@@ -2,6 +2,42 @@
 
 Run date: 2026-11-04. Environment: Windows 11, Node 26.13, Chromium (Playwright 1.64.1), Next.js 16.4.2. **All results are Mock Mode.** Nothing has run against a real Sapo store or Sanity project (no credentials yet).
 
+## Safety certificates on the product page — 2026-12-01
+
+Four documents published for the seven new sensor lights; the refurbished listing was left out
+at the owner's request, and a product with no documents renders no section rather than an empty
+box.
+
+- 212 unit tests (9 new) and 74 mock E2E unchanged; 2 new live Sapo E2E.
+- A unit test asserts every document a product points at exists on disk, so a renamed or missing
+  file fails the suite instead of showing a broken card in production.
+- A live test fetches the linked file and checks it returns 200 with an image content type.
+
+### Redaction
+
+The supplier's name and street address were blacked out before publishing, at the owner's
+request. Each of the four was cropped and read back after redaction to confirm nothing leaked:
+the Waltek GY applicant and address, the Waltek BBL applicant, manufacturer and both addresses,
+both Intertek address blocks, and the EU representative's address and email. Reference numbers,
+laboratory names, model lists and the province line were deliberately kept — a certificate with
+those removed proves nothing.
+
+Source images are 424–752px wide, which is thin for a document meant to be zoomed into. The
+owner was asked for the original PDFs.
+
+### Two things recorded rather than fixed
+
+Two of the four documents cover EMC only, not electrical safety. The section heading is the
+owner's wording, but each card states its own scope and a test asserts the EMC cards never claim
+electrical safety.
+
+Three documents are for GY model numbers and the fourth for BBL-TW-UK, so no single product can
+be covered by all four. The owner reviewed this, confirmed the BBL document is their product and
+asked for all four on all seven. Recorded in the guide as an open item pending a model mapping
+from the supplier.
+
+Not verified: nothing has run against production, and no model mapping exists yet.
+
 ## Quantity offer: two lamps at 79.000 each — 2026-11-30
 
 Per-product quantity break, keyed on the Sapo SKU so one more line adds the next product.
