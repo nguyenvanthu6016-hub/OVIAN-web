@@ -394,9 +394,10 @@ voucher xuống 99.000. Cách thứ hai cần deploy.
 
 ## 6i. Ô chứng nhận trên trang sản phẩm
 
-Trang sản phẩm có mục **"Chứng nhận an toàn điện của sản phẩm"**, nằm sau phần thông tin sản
-phẩm và trước phần đánh giá. Mỗi giấy là một thẻ nhỏ; bấm vào mở ảnh đầy đủ ở tab mới, khách
-phóng to đọc được.
+Trang sản phẩm có mục **"Chứng nhận an toàn điện của sản phẩm"**, nằm **ngay dưới dòng mã sản
+phẩm**, cạnh chỗ khách quyết định mua. Mỗi giấy là một thẻ chữ nhật nhỏ ghi loại giấy và hai
+chữ tóm tắt; bấm vào mở ảnh đầy đủ ở tab mới, khách phóng to đọc được. Tên đầy đủ và phạm vi
+chứng nhận nằm trong tooltip khi rê chuột, và trình đọc màn hình đọc được.
 
 **Sản phẩm không có giấy thì không hiện mục này** — không phải ô trống. Một ô trống làm khách
 nghi ngờ hơn là không có ô.

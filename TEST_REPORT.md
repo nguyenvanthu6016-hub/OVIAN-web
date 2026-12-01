@@ -8,7 +8,12 @@ Four documents published for the seven new sensor lights; the refurbished listin
 at the owner's request, and a product with no documents renders no section rather than an empty
 box.
 
-- 212 unit tests (9 new) and 74 mock E2E unchanged; 2 new live Sapo E2E.
+- 213 unit tests (10 new), 74 mock E2E and 46 live Sapo E2E.
+- Moved to sit under the SKU line at the owner's request on 2026-12-02, as small rectangles
+  rather than tiles; a live test asserts it renders above the product detail, not below it.
+- The full live suite failed once in a background run (exit 4) with 50-second timeouts. Re-run
+  on a freed port it passed 46/46: Playwright had reused the mock dev server left on port 3000,
+  the same trap this project hit before. Not a regression.
 - A unit test asserts every document a product points at exists on disk, so a renamed or missing
   file fails the suite instead of showing a broken card in production.
 - A live test fetches the linked file and checks it returns 200 with an image content type.

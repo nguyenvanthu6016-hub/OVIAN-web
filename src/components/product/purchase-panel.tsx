@@ -11,6 +11,8 @@ import { cartActions, cartDrawer, pushRecent } from "@/lib/client/stores";
 import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
 import { breakForSku, bulkSaving, bulkUnitPrice } from "@/lib/checkout/quantity-breaks";
+import type { CertificateCard } from "@/lib/product/certificates";
+
 import { QuantityStepper } from "@/components/cart/quantity";
 import { IconCheck, IconStar } from "@/components/ui/icons";
 import { Badge, Button, Price, cx } from "@/components/ui/primitives";
@@ -44,7 +46,7 @@ export interface BulkOffer {
   saving: number;
 }
 
-export function ProductPurchase({ product, locale, dict, reviews, promises = [] }: { product: Product; locale: Locale; dict: D; reviews?: ReviewSummary | null; promises?: string[] }) {
+export function ProductPurchase({ product, locale, dict, reviews, promises = [], certificates = [] }: { product: Product; locale: Locale; dict: D; reviews?: ReviewSummary | null; promises?: string[]; certificates?: CertificateCard[] }) {
   const router = useRouter();
   const [sel, setSel] = useState<Record<string, string>>(() => initialSelection(product));
   const [qty, setQty] = useState(1);
@@ -257,6 +259,34 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [] 
             </a>
           ) : null}
           {variant?.sku ? <p className="mt-4 text-caption text-ink-muted">{dict.product.sku}: {variant.sku}</p> : null}
+
+          {certificates.length ? (
+            /* Beside the buy decision, where a shopper weighing a mains-powered lamp will see it.
+               Small rectangles, not big tiles: this is reassurance, and it must not push the
+               product detail further down the page than it already is. Each chip still names
+               what its own document covers, because two of these are EMC and not safety. */
+            <section className="mt-5 border-t border-line pt-4" aria-labelledby="certs-title" data-testid="certificates">
+              <h2 id="certs-title" className="text-caption font-semibold uppercase tracking-wide text-green">
+                {dict.product.certificates}
+              </h2>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {certificates.map((c) => (
+                  <li key={c.id}>
+                    <a
+                      href={c.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`${c.label} — ${c.scopeText}`}
+                      className="flex min-h-11 flex-col justify-center rounded-sm border border-line bg-surface-alt px-2.5 py-1 leading-tight transition-colors hover:border-green focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+                    >
+                      <span className="text-caption font-semibold text-green">{c.badge}</span>
+                      <span className="text-[0.6875rem] text-ink-muted">{c.short}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
 

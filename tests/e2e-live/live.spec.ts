@@ -341,6 +341,12 @@ test.describe("safety certificates", () => {
     await page.goto(`/vi/products/${NIGHT_LIGHT}`);
     const section = page.locator("section[aria-labelledby='certs-title']");
     await expect(section.getByRole("heading", { name: /Chứng nhận an toàn điện/ })).toBeVisible();
+    // Beside the buy decision, above the product detail rather than far below it.
+    const [certsTop, detailsTop] = await page.evaluate(() => [
+      document.getElementById("certs-title")!.getBoundingClientRect().top + window.scrollY,
+      document.getElementById("details-title")!.getBoundingClientRect().top + window.scrollY,
+    ]);
+    expect(certsTop).toBeLessThan(detailsTop);
 
     const cards = page.getByTestId("certificates").getByRole("link");
     await expect(cards).toHaveCount(4);
@@ -349,9 +355,13 @@ test.describe("safety certificates", () => {
       await expect(card).toHaveAttribute("target", "_blank");
     }
 
-    // Two of the four are EMC only; the cards must not pass them off as safety testing.
-    await expect(page.getByTestId("certificates")).toContainText("Nhiễu điện từ");
-    await expect(page.getByTestId("certificates")).toContainText("UL 1786");
+    // Two of the four are EMC only; the chips must not pass them off as safety testing.
+    const chips = page.getByTestId("certificates");
+    await expect(chips).toContainText("Chống nhiễu");
+    await expect(chips).toContainText("An toàn điện");
+    // The full scope rides along on each link, for a tooltip and for assistive technology.
+    await expect(chips.getByRole("link", { name: /EMC/ }).first()).toHaveAttribute("title", /Nhiễu điện từ/);
+    await expect(chips.getByRole("link", { name: /ETL/ })).toHaveAttribute("title", /UL 1786/);
 
     // The document itself has to be reachable, not just linked.
     const href = await cards.first().getAttribute("href");

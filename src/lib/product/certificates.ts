@@ -19,6 +19,8 @@ export interface Certificate {
   name: { vi: string; en: string };
   /** The standard or scheme, shown under the name. */
   scope: { vi: string; en: string };
+  /** Two or three words for the chip itself, where there is no room for the full scope. */
+  short: { vi: string; en: string };
   image: { src: string; width: number; height: number };
 }
 
@@ -28,6 +30,7 @@ export const CERTIFICATES: Record<string, Certificate> = {
     badge: "CE",
     name: { vi: "Công bố hợp chuẩn EU", en: "EU Declaration of Conformity" },
     scope: { vi: "An toàn điện (LVD), nhiễu điện từ (EMC) và RoHS", en: "Electrical safety (LVD), EMC and RoHS" },
+    short: { vi: "An toàn điện", en: "Safety" },
     image: { src: "/certificates/ce-doc-gy005.png", width: 424, height: 606 },
   },
   etl: {
@@ -35,6 +38,7 @@ export const CERTIFICATES: Record<string, Certificate> = {
     badge: "ETL",
     name: { vi: "Chứng nhận ETL — Intertek", en: "ETL listing — Intertek" },
     scope: { vi: "An toàn điện theo UL 1786 và CSA C22.2 #256", en: "Electrical safety to UL 1786 and CSA C22.2 #256" },
+    short: { vi: "An toàn điện", en: "Safety" },
     image: { src: "/certificates/etl-intertek.png", width: 679, height: 843 },
   },
   "emc-gy": {
@@ -42,6 +46,7 @@ export const CERTIFICATES: Record<string, Certificate> = {
     badge: "EMC",
     name: { vi: "Chứng nhận EMC — Waltek", en: "EMC certificate — Waltek" },
     scope: { vi: "Nhiễu điện từ theo chỉ thị 2014/30/EU", en: "Electromagnetic compatibility, 2014/30/EU" },
+    short: { vi: "Chống nhiễu", en: "Interference" },
     image: { src: "/certificates/emc-waltek-gy.png", width: 743, height: 882 },
   },
   "emc-bbl": {
@@ -49,6 +54,7 @@ export const CERTIFICATES: Record<string, Certificate> = {
     badge: "EMC",
     name: { vi: "Chứng nhận EMC — Waltek", en: "EMC certificate — Waltek" },
     scope: { vi: "Nhiễu điện từ theo chỉ thị 2014/30/EU", en: "Electromagnetic compatibility, 2014/30/EU" },
+    short: { vi: "Chống nhiễu", en: "Interference" },
     image: { src: "/certificates/emc-waltek-bbl.png", width: 752, height: 880 },
   },
 };
@@ -75,12 +81,29 @@ export const CERTIFICATES_BY_PRODUCT: Record<string, readonly string[]> = {
   "den-ngu-chat-lieu-acrylic-cam-bien-anh-sang-1w-dieu-chinh-nhieu-muc-sang-thie-ket-hien-dai": ALL_FOUR,
 };
 
+/** What a chip needs, resolved to one language and ready to send to the browser. */
+export interface CertificateCard {
+  id: string;
+  badge: string;
+  short: string;
+  label: string;
+  scopeText: string;
+  href: string;
+}
+
 /** The documents to show for a product, in a fixed order; empty when it has none. */
-export function certificatesFor(keys: (string | null | undefined)[], locale: Locale): (Certificate & { label: string; scopeText: string })[] {
+export function certificatesFor(keys: (string | null | undefined)[], locale: Locale): CertificateCard[] {
   const ids = keys.reduce<readonly string[] | undefined>((found, k) => found ?? (k ? CERTIFICATES_BY_PRODUCT[k] : undefined), undefined);
   if (!ids) return [];
   return ids
     .map((id) => CERTIFICATES[id])
     .filter((c): c is Certificate => !!c)
-    .map((c) => ({ ...c, label: c.name[locale], scopeText: c.scope[locale] }));
+    .map((c) => ({
+      id: c.id,
+      badge: c.badge,
+      short: c.short[locale],
+      label: c.name[locale],
+      scopeText: c.scope[locale],
+      href: c.image.src,
+    }));
 }

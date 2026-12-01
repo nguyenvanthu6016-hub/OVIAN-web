@@ -61,3 +61,15 @@ describe("the files themselves", () => {
     }
   });
 });
+
+describe("the short label on the chip", () => {
+  it("never calls an EMC document electrical safety", () => {
+    // The chip has room for two words, and those two words are the only thing most shoppers
+    // will read. They must not be the wrong two words.
+    for (const id of ["emc-gy", "emc-bbl"]) {
+      expect(CERTIFICATES[id]?.short.vi).toBe("Chống nhiễu");
+      expect(CERTIFICATES[id]?.short.vi).not.toContain("An toàn");
+    }
+    for (const id of ["ce-doc", "etl"]) expect(CERTIFICATES[id]?.short.vi).toBe("An toàn điện");
+  });
+});
