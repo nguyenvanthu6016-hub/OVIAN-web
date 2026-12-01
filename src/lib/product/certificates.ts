@@ -66,6 +66,12 @@ export const CERTIFICATES: Record<string, Certificate> = {
  * Approved by the owner on 2026-12-01 for the seven new sensor lights; the refurbished
  * [Hàng 99%] listing was deliberately left out. A product not named here shows no section at all
  * rather than an empty box.
+ *
+ * Every product carries all four documents. That is the owner's decision of 2026-12-02, made
+ * knowing that only two of the four name the 0.3W lamp's model (GY005): the EU declaration and
+ * the Intertek listing do, the two Waltek EMC certificates do not. The factory on all of them is
+ * OVIAN's own supplier, which was verified rather than assumed. Narrowing this to the documents
+ * that name each model is one line per product, once the remaining models are known.
  */
 const ALL_FOUR = ["ce-doc", "etl", "emc-gy", "emc-bbl"];
 

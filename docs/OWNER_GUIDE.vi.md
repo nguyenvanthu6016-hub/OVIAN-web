@@ -434,13 +434,26 @@ Theo yêu cầu giữ kín nhà cung cấp:
 "Zhongshan City, Guangdong Province" — đây là tỉnh thành, không phải địa chỉ đường. Che nốt
 những thứ này thì giấy không còn kiểm chứng được và trông như bị chỉnh sửa.
 
-### ⚠️ Việc còn tồn: đối chiếu model
+### Về việc đối chiếu model
 
-Ba giấy thuộc dòng model **GY**, giấy thứ tư thuộc model **BBL-TW-UK**. Một sản phẩm không thể
-đồng thời là cả hai. Hiện cả 7 sản phẩm đang gắn cả 4 giấy theo yêu cầu của chủ shop.
+Đã tra trên trang của nhà cung cấp ngày 02/12/2026: **đèn 0.3W là model GY005**.
 
-Khi anh/chị có bảng đối chiếu model từ nhà cung cấp, báo người làm web để gắn đúng giấy cho
-đúng sản phẩm — mỗi sản phẩm sửa một dòng.
+| Giấy | Model ghi trên giấy | Có GY005 không |
+|---|---|---|
+| CE — Công bố hợp chuẩn EU | GY005 series | **Có** |
+| ETL — Intertek | danh sách dài, có GY005 | **Có** |
+| EMC — Waltek (GY) | GY063–GY140 | Không |
+| EMC — Waltek (BBL) | BBL-TW-UK | Không, nhưng **cùng nhà máy** |
+
+Nhà máy trên giấy BBL đúng là nhà cung cấp của OVIAN — điều này đã xác minh, không còn nghi vấn.
+Chỉ có số model là khác.
+
+**Chủ shop quyết định ngày 02/12/2026: giữ cả 4 giấy cho cả 7 sản phẩm.** Ghi lại ở đây để sau
+này ai đọc cũng biết đây là lựa chọn có cân nhắc, không phải sót.
+
+Model của 6 sản phẩm còn lại chưa tra. Khi có, muốn thu hẹp lại cho mỗi sản phẩm chỉ hiện giấy
+đúng model thì sửa `CERTIFICATES_BY_PRODUCT` trong `src/lib/product/certificates.ts`, mỗi sản
+phẩm một dòng.
 
 ### Thêm giấy mới hoặc sản phẩm mới
 
