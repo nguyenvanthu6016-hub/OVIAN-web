@@ -27,6 +27,19 @@ const csp = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
+  experimental: {
+    /**
+     * Ship the stylesheet inside the HTML instead of as a separate <link>.
+     *
+     * The browser cannot paint anything until the stylesheet arrives, and on a phone that is a
+     * whole extra round trip after the HTML has already landed — measured at roughly 300 ms on
+     * ordinary 4G. Next recommends this exactly for a shop like this one: Tailwind, a 10 KB
+     * stylesheet, and visitors who arrive once from an advert rather than returning daily.
+     *
+     * The cost is that the 10 KB is no longer cached on its own and rides with every page.
+     */
+    inlineCss: true,
+  },
   /**
    * The transcribed marketplace reviews are read from disk at runtime, and standalone output only
    * ships files it can see being imported. Without this the folder is missing on Hostinger and

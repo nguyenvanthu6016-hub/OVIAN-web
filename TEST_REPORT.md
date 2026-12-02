@@ -2,6 +2,54 @@
 
 Run date: 2026-11-04. Environment: Windows 11, Node 26.13, Chromium (Playwright 1.64.1), Next.js 16.4.2. **All results are Mock Mode.** Nothing has run against a real Sapo store or Sanity project (no credentials yet).
 
+## Page speed against the owner's KPI — 2026-12-02
+
+Owner's target: under 2 s preferred, never over 3 s. Measured on the live site, Pixel-7 viewport,
+4x CPU throttling, median of 3-6 runs, reading LCP as "the shopper sees the page".
+
+| Network | Home | Product | Listing |
+|---|---|---|---|
+| 4G good (12 Mbps, 40 ms) | 1.15 s | 1.63 s | 1.36 s |
+| 4G ordinary (4 Mbps, 150 ms) | 1.57 s | 2.37 s | 1.77 s |
+| Weak 3G (1.2 Mbps, 300 ms) | 2.68 s | 2.80 s | 2.58 s |
+
+No page breaches the 3 s ceiling on any of them. The 2 s preference is missed on ordinary 4G for
+the product page, and on a weak connection everywhere.
+
+### Where the time went
+
+The product page paints nothing at all until FCP, and FCP and LCP land together — there is no
+partial render to look at while the rest arrives. One LCP candidate, CLS 0, no layout shift.
+
+  HTML done        524 ms
+  stylesheet done  818 ms   ← a whole round trip after the HTML had landed
+  long task        875-1082 ms (207 ms, hydration)
+  LCP image done  1215 ms   (14 KB; the size is not the problem)
+  first paint     1528 ms
+
+Of the 440 KB of script on the page, 265 KB is the Meta Pixel — but it loads after the load
+event, so it costs the customer data and not their wait. Left alone.
+
+### The fix, measured rather than predicted
+
+`experimental.inlineCss` ships the stylesheet inside the HTML, removing that round trip. Next's
+own guidance recommends it for exactly this shape of site: Tailwind, a 10 KB stylesheet, and
+first-time visitors arriving from adverts. Measured on a local production build, same throttling,
+median of six after three warm-up loads:
+
+  before   FCP 1664 ms   LCP 1712 ms   HTML 27 KB   (runs: 1168-1712)
+  after    FCP  956 ms   LCP 1084 ms   HTML 47 KB   (runs:  916-976)
+
+708 ms off FCP, 628 ms off LCP, and the spread tightened. The cost is 20 KB more HTML per page
+and the loss of a separately cached stylesheet, which matters little for traffic that arrives
+once from an advert. The CSP already allows inline styles, so no security change was needed.
+
+213 unit tests, 74 mock E2E, 46 live Sapo E2E all pass on the inlined build.
+
+Not verified: the measurement is from a local production build with a near-zero TTFB, so the
+saving on Hostinger may differ; the round trip removed is latency-bound, so it should be at
+least this large. Nothing is deployed yet.
+
 ## Safety certificates on the product page — 2026-12-01
 
 Four documents published for the seven new sensor lights; the refurbished listing was left out
