@@ -46,9 +46,32 @@ once from an advert. The CSP already allows inline styles, so no security change
 
 213 unit tests, 74 mock E2E, 46 live Sapo E2E all pass on the inlined build.
 
-Not verified: the measurement is from a local production build with a near-zero TTFB, so the
-saving on Hostinger may differ; the round trip removed is latency-bound, so it should be at
-least this large. Nothing is deployed yet.
+### Measured again after deploying — the lab result did not carry over cleanly
+
+Deployed 2026-12-02 and re-measured on the live site, warmed, median of five:
+
+| Network | Home | Product | Listing |
+|---|---|---|---|
+| 4G good | 1.70 s | 2.07 s | 1.50 s |
+| 4G ordinary | 1.54 s | 2.49 s | 2.09 s |
+| Weak 3G | 2.54 s | 2.34 s | 3.34 s |
+
+Run-to-run spread on the live site is about a second (one home-page run at 3.33 s against
+another at 1.27 s in the same batch), which is wider than the effect being measured. The lab
+A/B was clean — 916-976 ms against 1652-1712 ms, no overlap — so the mechanism is real, but
+production cannot confirm the size of the gain.
+
+What production does show: TTFB rose from roughly 0.37 s before the change to 0.51 s after
+(20 samples: 0.40 / 0.51 / 0.63 fastest/median/slowest). The HTML grew from 27 KB to 47 KB and
+the server pays to generate and compress it, a cost the local test hid behind a 12 ms TTFB. So
+the round trip saved is partly spent again at the server. Net still positive, but nearer 150 ms
+than 700 ms.
+
+Against the KPI as it now stands: nothing exceeds 3 s on 4G; the listing page reaches 3.34 s on
+a weak 3G connection, which breaches the ceiling, and individual runs elsewhere touch 3.3-3.5 s.
+
+The dominant remaining cost is the server itself — half a second before the first byte, on every
+page, which is a third of the whole budget. That is hosting, not code.
 
 ## Safety certificates on the product page — 2026-12-01
 
