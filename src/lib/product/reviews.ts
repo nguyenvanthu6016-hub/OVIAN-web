@@ -17,17 +17,23 @@ import type { Review } from "@/lib/commerce/types";
  * request would be work for nothing, and the files only change on deploy.
  */
 
-const reviewSchema = z.object({
-  author: z.string().min(1),
-  rating: z.number().int().min(1).max(5),
-  date: z.string().datetime({ offset: true }).nullable(),
-  variant: z.string().min(1).optional(),
-  attributes: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).default([]),
-  body: z.string().min(1),
-  mediaCount: z.number().int().min(0).nullable().default(null),
-  helpfulVotes: z.number().int().min(0).optional(),
-  needsCheck: z.string().optional(),
-});
+const reviewSchema = z
+  .object({
+    author: z.string().min(1),
+    rating: z.number().int().min(1).max(5),
+    date: z.string().datetime({ offset: true }).nullable(),
+    variant: z.string().min(1).optional(),
+    attributes: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).default([]),
+    // Some shoppers fill in only the per-criterion boxes and write nothing of their own.
+    // That is still a review, so the body may be empty — but not everything may be.
+    body: z.string().default(""),
+    mediaCount: z.number().int().min(0).nullable().default(null),
+    helpfulVotes: z.number().int().min(0).optional(),
+    needsCheck: z.string().optional(),
+  })
+  .refine((r) => r.body.trim().length > 0 || r.attributes.length > 0, {
+    message: "a review needs either a body or at least one criterion",
+  });
 
 const fileSchema = z.object({
   productHandle: z.string().min(1),

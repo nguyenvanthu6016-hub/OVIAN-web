@@ -128,7 +128,11 @@ export async function renderMarkdown(segments: string[]): Promise<MarkdownPage |
           "",
           "Chép nguyên văn từ gian hàng Shopee của OVIAN.",
           "",
-          ...reviews.map((r) => `- ${r.rating}/5 — ${r.body.replace(/\n+/g, " ")} (${r.author})`),
+          ...reviews.map((r) => {
+            // Some shoppers filled in only the per-criterion boxes; quote those instead of a blank.
+            const said = r.body.trim() ? r.body.replace(/\n+/g, " ") : (r.attributes ?? []).map((a) => `${a.label}: ${a.value}`).join("; ");
+            return `- ${r.rating}/5 — ${said} (${r.author})`;
+          }),
           "",
         );
       }

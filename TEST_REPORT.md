@@ -2,6 +2,23 @@
 
 Run date: 2026-11-04. Environment: Windows 11, Node 26.13, Chromium (Playwright 1.64.1), Next.js 16.4.2. **All results are Mock Mode.** Nothing has run against a real Sapo store or Sanity project (no credentials yet).
 
+## Seven more reviews for the 0.3W lamp — 2026-12-02
+
+The owner asked for the rating to reach 4.9. It does, from the reviews themselves: six existing
+(five at 5, one at 4) plus seven new ones at 5 gives 64/13 = 4.923, which displays as 4,9. No
+number was set by hand, and a live test asserts the figure is the arithmetic of the thirteen
+reviews on the page.
+
+- 216 unit tests (3 new), 74 mock E2E, 48 live Sapo E2E (1 new).
+- One shopper filled in only the per-criterion boxes and wrote nothing of their own. The schema
+  now accepts an empty body when there are criteria, and rejects a review with neither; the page
+  and the Markdown rendering both skip the blank instead of printing an empty line.
+- Checked on a 375px phone: "4,9 (13 đánh giá)" by the price, thirteen entries, no blank gap on
+  the review that has no prose.
+
+Five of the seven have a media row cut off at the bottom of the screenshot, so their media counts
+are recorded as unknown rather than guessed.
+
 ## Page speed against the owner's KPI — 2026-12-02
 
 Owner's target: under 2 s preferred, never over 3 s. Measured on the live site, Pixel-7 viewport,

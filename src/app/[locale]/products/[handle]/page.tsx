@@ -307,8 +307,9 @@ function Reviews({ reviews, locale, dict }: { reviews: Review[] | null; locale: 
                     ))}
                   </dl>
                 ) : null}
-                {/* Preserve the line breaks the customer typed; their paragraphing is theirs. */}
-                <p lang="vi" className="mt-1.5 whitespace-pre-line text-small">{r.body}</p>
+                {/* Preserve the line breaks the customer typed; their paragraphing is theirs.
+                    Some wrote nothing beyond the criteria above, and an empty line is not a quote. */}
+                {r.body.trim() ? <p lang="vi" className="mt-1.5 whitespace-pre-line text-small">{r.body}</p> : null}
                 <p className="mt-1.5 text-caption text-ink-muted">
                   {[r.author, r.createdAt ? formatDate(r.createdAt, locale) : null, r.variant].filter(Boolean).join(" · ")}
                 </p>

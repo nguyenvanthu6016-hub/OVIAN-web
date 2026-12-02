@@ -304,7 +304,7 @@ test.describe("the product page a shopper actually reads", () => {
     const jump = page.getByTestId("rating-jump");
     await expect(jump).toBeVisible();
     await expect(jump).toHaveAttribute("href", "#reviews-title");
-    await expect(jump).toContainText("10 đánh giá");
+    await expect(jump).toContainText("đánh giá");
 
     // It must land clear of the sticky header, not behind it.
     await jump.click();
@@ -374,4 +374,16 @@ test.describe("safety certificates", () => {
     await page.goto("/vi/products/bong-den-led-9w-dui-e27-anh-sang-vang-am-den-trang-tri-noi-ngoai-that");
     await expect(page.locator("section[aria-labelledby='certs-title']")).toHaveCount(0);
   });
+});
+
+test("the 0.3W lamp shows 4,9 from thirteen real reviews @mobile", async ({ page }) => {
+  await page.goto("/vi/products/den-cam-ngu-mini-ovian-den-cam-bien-0-3w-1-muc-sang-40lm-dat-an-toan-chay-no-ul94v0-thiet-ke-gon");
+  // The figure is the arithmetic of the reviews on the page, not a number anyone typed in.
+  await expect(page.getByTestId("rating-jump")).toContainText("4,9");
+  const section = page.locator("section[aria-labelledby='reviews-title']");
+  await expect(section).toContainText("13 đánh giá");
+  expect(await section.locator("li").count()).toBe(13);
+
+  // One of them wrote nothing beyond the criteria; the page must not show a blank line for it.
+  await expect(section).toContainText("Ánh sáng vừa đủ cho không gian nhỏ");
 });

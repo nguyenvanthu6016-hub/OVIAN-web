@@ -186,3 +186,37 @@ describe("the real files shipped with the shop", () => {
     resetImportedReviews();
   });
 });
+
+describe("a review with no words of its own", () => {
+  it("is kept when the shopper filled in the criteria instead", async () => {
+    writeFile("den-ngu.json", file({
+      reviews: [review({ body: "", attributes: [{ label: "Ánh sáng", value: "vừa đủ" }] })],
+    }));
+    const { importedReviews } = await load();
+    const out = importedReviews("den-ngu");
+    expect(out).toHaveLength(1);
+    expect(out[0]?.body).toBe("");
+    expect(out[0]?.attributes).toEqual([{ label: "Ánh sáng", value: "vừa đủ" }]);
+  });
+
+  it("is rejected when there is nothing at all to show", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    writeFile("den-ngu.json", file({ reviews: [review({ body: "   ", attributes: [] })] }));
+    const { importedReviews } = await load();
+    expect(importedReviews("den-ngu")).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe("the 0.3W lamp's rating", () => {
+  it("averages 4.9 from its own reviews, not from a number anyone typed", async () => {
+    const { importedReviews, resetImportedReviews } = await import("@/lib/product/reviews");
+    cwd.mockRestore();
+    resetImportedReviews();
+    const rs = importedReviews("den-cam-ngu-mini-ovian-den-cam-bien-0-3w-1-muc-sang-40lm-dat-an-toan-chay-no-ul94v0-thiet-ke-gon");
+    expect(rs.length).toBe(13);
+    const avg = rs.reduce((s, r) => s + r.rating, 0) / rs.length;
+    expect(avg.toFixed(1)).toBe("4.9");
+    resetImportedReviews();
+  });
+});
