@@ -80,7 +80,16 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
    Quay lại Sheet sẽ thấy trang tính **"Chặn"** mới.
 4. **Triển khai → Quản lý các bản triển khai** → bấm biểu tượng **bút chì** (Chỉnh sửa) →
    mục **Phiên bản** chọn **Phiên bản mới** → **Triển khai**.
-5. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy `{"ok":true,"service":"ovian-orders"}`.
+5. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
+
+   ```
+   {"ok":true,"service":"ovian-orders","version":"2026-12-02","blocklist":true}
+   ```
+
+   - `version` đúng ngày của bản mã mới → đã triển khai đúng bản.
+   - `blocklist: true` → trang tính "Chặn" đã tạo xong (bước 3).
+   - Nếu `blocklist: false` → quay lại bước 3, chưa chạy `taoTrangChan`.
+   - Nếu không thấy `version` → vẫn đang chạy mã cũ, bản triển khai chưa được cập nhật.
    Nếu thấy trang đăng nhập Google thì mục "Người có quyền truy cập" đã bị đổi — sửa lại thành
    **Bất kỳ ai** trong cùng màn hình Quản lý các bản triển khai.
 6. **Đặt thử một đơn thật** trên website, xem nó có vào Sheet không, rồi xoá dòng đó đi.

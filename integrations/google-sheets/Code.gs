@@ -12,6 +12,12 @@
  *   MAX_ORDERS_PER_PHONE_DAY   (tuỳ chọn) số đơn tối đa mỗi số điện thoại trong 24 giờ; mặc định 3, đặt 0 để tắt
  */
 
+/**
+ * Bumped whenever this file changes. doGet reports it, so whoever maintains the website can
+ * confirm from outside which version is actually deployed instead of both sides guessing.
+ */
+const SCRIPT_VERSION = '2026-12-02';
+
 const SHEET_NAME = 'Đơn hàng';
 /** Trang tính danh sách chặn: cột A số điện thoại, cột B lý do. */
 const BLOCK_SHEET_NAME = 'Chặn';
@@ -49,8 +55,16 @@ HEADERS.forEach((h, i) => { COL[h] = i; }); // 0-based index into a row
 /* ------------------------------------------------------------------ web app */
 
 function doGet() {
-  // Health check only: lets the owner open the URL and see the script is deployed. No order data.
-  return json_({ ok: true, service: 'ovian-orders' });
+  // Health check only: no order data, no customer data. Alongside the version it reports whether
+  // the blocklist sheet exists, which is the one part of the anti-spam setup that needs a manual
+  // step — so a single call to this URL says whether the job was finished.
+  var blocklist = false;
+  try {
+    blocklist = !!spreadsheet_().getSheetByName(BLOCK_SHEET_NAME);
+  } catch (e) {
+    // A health check must answer even when the spreadsheet cannot be opened.
+  }
+  return json_({ ok: true, service: 'ovian-orders', version: SCRIPT_VERSION, blocklist: blocklist });
 }
 
 function doPost(e) {
