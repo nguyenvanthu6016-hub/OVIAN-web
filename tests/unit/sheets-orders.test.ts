@@ -166,7 +166,15 @@ describe("Apps Script (Code.gs)", () => {
   });
 
   it("doGet is a health check without order data", () => {
-    expect(JSON.parse(gs.api.doGet().content)).toEqual({ ok: true, service: "ovian-orders" });
+    const health = JSON.parse(gs.api.doGet().content);
+    // It says which version is deployed and whether the blocklist sheet exists, so the owner can
+    // tell a stale deployment from a live one. Nothing beyond those four keys: an unauthenticated
+    // GET must never become a way to read orders.
+    expect(Object.keys(health).sort()).toEqual(["blocklist", "ok", "service", "version"]);
+    expect(health.ok).toBe(true);
+    expect(health.service).toBe("ovian-orders");
+    expect(typeof health.blocklist).toBe("boolean");
+    expect(health.version).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
 
