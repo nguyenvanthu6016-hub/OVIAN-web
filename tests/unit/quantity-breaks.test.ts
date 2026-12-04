@@ -1,43 +1,118 @@
 import { describe, expect, it } from "vitest";
-import { QUANTITY_BREAKS, breakForSku, bulkSaving, bulkUnitPrice } from "@/lib/checkout/quantity-breaks";
+import { QUANTITY_OFFERS, offerDiscount, offerForSku, offerLineTotal, offerTable } from "@/lib/checkout/quantity-breaks";
 
-describe("the offer OVIAN is running", () => {
-  it("is the 0.3W night light, two or more at 79.000", () => {
-    expect(QUANTITY_BREAKS).toContainEqual({ sku: "DEN-ST-LN04", minQuantity: 2, unitPrice: 79_000 });
+const LAMP = "DEN-ST-LN04";
+const LIST = 99_000;
+
+describe("the offer the owner agreed", () => {
+  it("is the 0.3W night light, written against its 99.000 shelf price", () => {
+    expect(QUANTITY_OFFERS).toContainEqual({ sku: LAMP, listPrice: LIST, unitPrices: [99_000, 59_000, 89_000] });
   });
 
-  it("finds it by SKU however the case is written", () => {
-    expect(breakForSku("den-st-ln04")?.unitPrice).toBe(79_000);
-    expect(breakForSku(" DEN-ST-LN04 ")?.unitPrice).toBe(79_000);
+  it("is found however the SKU is typed", () => {
+    expect(offerForSku("den-st-ln04")?.sku).toBe(LAMP);
+    expect(offerForSku(" DEN-ST-LN04 ")?.sku).toBe(LAMP);
   });
 
-  it("knows nothing about other products", () => {
-    expect(breakForSku("DEN-ST-LN01")).toBeNull();
-    expect(breakForSku(null)).toBeNull();
-    expect(breakForSku("")).toBeNull();
+  it("is not claimed for a product that has none", () => {
+    expect(offerForSku("DEN-ST-LN01")).toBeNull();
+    expect(offerForSku(null)).toBeNull();
+    expect(offerForSku("")).toBeNull();
   });
 });
 
-describe("what one costs", () => {
-  it("is the shop price for a single one", () => {
-    expect(bulkUnitPrice("DEN-ST-LN04", 1, 99_000)).toBeNull();
+describe("what a basket of them costs", () => {
+  // The table the owner wrote on 2026-12-04, checked figure by figure.
+  it.each([
+    [1, null],
+    [2, 158_000],
+    [3, 247_000],
+    [4, 336_000],
+    [5, 425_000],
+    [10, 870_000],
+  ])("%i of them cost %s", (quantity, total) => {
+    expect(offerLineTotal(LAMP, quantity, LIST)).toBe(total);
   });
 
-  it("drops to the offer price from two", () => {
-    expect(bulkUnitPrice("DEN-ST-LN04", 2, 99_000)).toBe(79_000);
-    expect(bulkUnitPrice("DEN-ST-LN04", 7, 99_000)).toBe(79_000);
+  it("charges the shelf price for one, because one earns nothing", () => {
+    expect(offerLineTotal(LAMP, 1, LIST)).toBeNull();
   });
 
-  it("never charges more for buying more", () => {
-    // If the owner later drops the shop price below the offer, the offer stops applying
-    // rather than putting the price back up for a shopper who took two.
-    expect(bulkUnitPrice("DEN-ST-LN04", 3, 79_000)).toBeNull();
-    expect(bulkUnitPrice("DEN-ST-LN04", 3, 60_000)).toBeNull();
+  it("keeps the 40.000 off the pair when a third is added", () => {
+    // The third one adds 89.000 and takes nothing back: 247.000, not 3 x 89.000.
+    expect(offerLineTotal(LAMP, 3, LIST)! - offerLineTotal(LAMP, 2, LIST)!).toBe(89_000);
   });
 
-  it("reports the saving per item, or nothing to say", () => {
-    expect(bulkSaving("DEN-ST-LN04", 99_000)).toBe(20_000);
-    expect(bulkSaving("DEN-ST-LN04", 79_000)).toBe(0);
-    expect(bulkSaving("DEN-ST-LN01", 99_000)).toBe(0);
+  it("never costs more per extra one than buying it alone", () => {
+    for (let q = 2; q <= 20; q += 1) {
+      const step = offerLineTotal(LAMP, q, LIST)! - (offerLineTotal(LAMP, q - 1, LIST) ?? LIST);
+      expect(step, `cái thứ ${q}`).toBeLessThanOrEqual(LIST);
+    }
+  });
+
+  it("says nothing for a product with no offer", () => {
+    expect(offerLineTotal("DEN-ST-LN01", 5, LIST)).toBeNull();
+    expect(offerLineTotal(null, 5, LIST)).toBeNull();
+  });
+
+  it("is zero-safe", () => {
+    expect(offerLineTotal(LAMP, 0, LIST)).toBeNull();
+  });
+});
+
+describe("when the shop's own price moves", () => {
+  /**
+   * The offer is pinned to the price it was agreed against. Changing the price in Sapo turns the
+   * promotion off rather than letting it charge a figure nobody approved -- in either direction.
+   */
+  it("stands down when Sapo is cheaper than the offer was written for", () => {
+    expect(offerLineTotal(LAMP, 3, 80_000)).toBeNull();
+    expect(offerLineTotal(LAMP, 2, 79_000)).toBeNull();
+  });
+
+  it("stands down when Sapo is dearer, instead of giving away more than agreed", () => {
+    expect(offerLineTotal(LAMP, 3, 120_000)).toBeNull();
+  });
+
+  it("stands down rather than ever charging above the shelf price", () => {
+    for (let q = 1; q <= 20; q += 1) {
+      const total = offerLineTotal(LAMP, q, LIST);
+      if (total !== null) expect(total).toBeLessThan(LIST * q);
+    }
+  });
+});
+
+describe("what the shopper is told they saved", () => {
+  it("counts against paying the shelf price for each", () => {
+    expect(offerDiscount(LAMP, 2, LIST)).toBe(40_000); // 198.000 - 158.000
+    expect(offerDiscount(LAMP, 3, LIST)).toBe(50_000); // 297.000 - 247.000
+    expect(offerDiscount(LAMP, 4, LIST)).toBe(60_000);
+  });
+
+  it("is nothing when no offer applies", () => {
+    expect(offerDiscount(LAMP, 1, LIST)).toBe(0);
+    expect(offerDiscount("DEN-ST-LN01", 4, LIST)).toBe(0);
+    expect(offerDiscount(LAMP, 4, 80_000)).toBe(0);
+  });
+});
+
+describe("the table shown on the product page", () => {
+  it("starts at the first quantity that saves anything", () => {
+    expect(offerTable(LAMP, LIST)).toEqual([
+      { quantity: 2, total: 158_000, saving: 40_000 },
+      { quantity: 3, total: 247_000, saving: 50_000 },
+      { quantity: 4, total: 336_000, saving: 60_000 },
+    ]);
+  });
+
+  it("is empty for a product with no offer, so the page shows nothing", () => {
+    expect(offerTable("DEN-ST-LN01", LIST)).toEqual([]);
+    expect(offerTable(LAMP, 80_000)).toEqual([]);
+  });
+
+  it("every row's saving is the row's own arithmetic, not a number typed in", () => {
+    for (const r of offerTable(LAMP, LIST, 8)) {
+      expect(r.saving).toBe(LIST * r.quantity - r.total);
+    }
   });
 });

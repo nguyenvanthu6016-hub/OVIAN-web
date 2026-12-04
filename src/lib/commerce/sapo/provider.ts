@@ -410,6 +410,12 @@ export const sapoProvider: CommerceProvider = {
   async createOrder(input: CreateOrderInput) {
     const pickup = input.fulfillment === "pickup";
     const name = splitName(input.customer.fullName);
+    // A quantity offer is marginal, so it cannot ride on the line's unit price: the line goes in
+    // at the shelf price and the offer goes in as a stated discount. Without this the order Sapo
+    // records would be dearer than what the customer was charged.
+    const bulkDiscount = input.lines.reduce((s, l) => s + (l.bulkDiscount ?? 0), 0);
+    const discountAmount = input.discount + bulkDiscount;
+    const discountCode = input.couponCode ?? (bulkDiscount > 0 ? "SO-LUONG" : null);
     const body = {
       order: {
         line_items: input.lines.map((l) => ({ variant_id: Number(l.variantId), quantity: l.quantity, price: l.unitPrice })),
@@ -431,8 +437,8 @@ export const sapoProvider: CommerceProvider = {
             }
           : {}),
         shipping_lines: pickup ? [] : [{ title: "Giao hàng OVIAN", code: "ovian-zone", price: input.shippingFee }],
-        ...(input.couponCode && input.discount > 0
-          ? { discount_codes: [{ code: input.couponCode, amount: input.discount, type: "fixed_amount" }] }
+        ...(discountCode && discountAmount > 0
+          ? { discount_codes: [{ code: discountCode, amount: discountAmount, type: "fixed_amount" }] }
           : {}),
         financial_status: "pending",
         gateway: pickup ? "Tiền mặt tại cửa hàng" : "COD",

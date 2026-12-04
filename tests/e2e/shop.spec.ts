@@ -649,8 +649,9 @@ test("the strongest reasons to buy are on the product page, not behind a link @m
 });
 
 /**
- * "Mua từ 2 đèn còn 79.000 mỗi cái." The money, end to end: what the product page promises has
- * to be what the checkout charges, and the voucher must stand down rather than silently fail.
+ * "Mua 2 giảm 40.000, từ cái thứ 3 mỗi cái 89.000." The money, end to end: what the product page
+ * promises has to be what the checkout charges, and the voucher must stand down rather than
+ * silently fail. The rate is marginal, so the third one must not take back the pair's discount.
  */
 test.describe("a quantity offer", () => {
   const LAMP = "den-ngu-mau-mua-nhieu";
@@ -659,12 +660,14 @@ test.describe("a quantity offer", () => {
     await page.goto(`/vi/products/${LAMP}`);
     const offer = page.getByTestId("bulk-offer");
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText("Mua từ 2 cái");
-    await expect(offer).toContainText("79.000");
+    await expect(offer).toContainText("Mua càng nhiều càng rẻ");
+    await expect(offer).toContainText("2 cái: 158.000");
     await expect(offer).toContainText("40.000"); // saved on two
+    await expect(offer).toContainText("3 cái: 247.000");
+    await expect(offer).toContainText("50.000"); // saved on three
   });
 
-  test("one is the ordinary price; two drops every one to the offer price @mobile", async ({ page }) => {
+  test("one is the ordinary price; two takes 40.000 off @mobile", async ({ page }) => {
     await addToCart(page, LAMP);
     await page.goto("/vi/checkout");
     await fillContact(page);
@@ -681,6 +684,20 @@ test.describe("a quantity offer", () => {
     // Two items, so delivery is free too.
     await expect(page.getByTestId("shipping")).toHaveText(/Miễn phí/);
     await expect(page.getByTestId("total")).toContainText("158.000");
+  });
+
+  test("the third one is 89.000 and does not take the pair's discount back @mobile", async ({ page }) => {
+    await addToCart(page, LAMP);
+    await page.goto("/vi/cart");
+    const more = page.getByRole("button", { name: "Tăng số lượng" }).first();
+    await more.click();
+    await more.click();
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    // 158.000 for the pair plus 89.000, not three at 89.000 and the 40.000 given back.
+    await expect(page.getByTestId("subtotal")).toContainText("247.000");
+    await expect(page.getByTestId("total")).toContainText("247.000");
   });
 
   test("stands the voucher down instead of letting it quietly fail @mobile", async ({ page }) => {
@@ -708,5 +725,21 @@ test.describe("a quantity offer", () => {
     });
     // 2 × 79.000, not 2 × 99.000: the shelf price is not what this basket costs.
     expect(value).toBe(158_000);
+  });
+
+  test("tells Meta the offer price at checkout too, not the shelf price @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    await addToCart(page, LAMP);
+    await page.goto("/vi/cart");
+    const more = page.getByRole("button", { name: "Tăng số lượng" }).first();
+    await more.click();
+    await more.click();
+    await page.goto("/vi/checkout");
+    // The event fires from an effect once the saved cart has hydrated, so poll for it.
+    await expect.poll(() => page.evaluate(() => {
+      const q = (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue ?? [];
+      const e = q.find((a) => String(a[1]) === "InitiateCheckout");
+      return (e?.[2] as { value?: number } | undefined)?.value ?? null;
+    })).toBe(247_000);
   });
 });

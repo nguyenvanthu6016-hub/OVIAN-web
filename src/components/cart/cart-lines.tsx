@@ -7,7 +7,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
-import { cartActions, type CartLine } from "@/lib/client/stores";
+import { cartActions, cartLineTotal, type CartLine } from "@/lib/client/stores";
 import { QuantityStepper } from "./quantity";
 
 export function CartLines({ lines, locale, dict, compact, onNavigate }: { lines: CartLine[]; locale: Locale; dict: Pick<Dictionary, "cart" | "product">; compact?: boolean; onNavigate?: () => void }) {
@@ -29,14 +29,20 @@ export function CartLines({ lines, locale, dict, compact, onNavigate }: { lines:
                 {l.variantTitle ? <p className="text-caption text-ink-muted">{l.variantTitle}</p> : null}
               </div>
               <p className="shrink-0 text-right text-small">
-                {l.compareAt != null && l.compareAt > l.price ? (
-                  <>
-                    <s className="block text-caption font-normal text-ink-muted">{formatPrice(l.compareAt * l.quantity, locale)}</s>
-                    <span className="block font-semibold text-green">{formatPrice(l.price * l.quantity, locale)}</span>
-                  </>
-                ) : (
-                  <span className="font-semibold">{formatPrice(l.price * l.quantity, locale)}</span>
-                )}
+                {/* Struck through: the sale price it came down from, or what the same basket
+                    would cost without the quantity offer. */}
+                {(() => {
+                  const charged = cartLineTotal(l);
+                  const was = l.compareAt != null && l.compareAt > l.price ? l.compareAt * l.quantity : l.price * l.quantity > charged ? l.price * l.quantity : null;
+                  return was ? (
+                    <>
+                      <s className="block text-caption font-normal text-ink-muted">{formatPrice(was, locale)}</s>
+                      <span className="block font-semibold text-green">{formatPrice(charged, locale)}</span>
+                    </>
+                  ) : (
+                    <span className="font-semibold">{formatPrice(charged, locale)}</span>
+                  );
+                })()}
               </p>
             </div>
             <div className="flex items-center justify-between gap-3">

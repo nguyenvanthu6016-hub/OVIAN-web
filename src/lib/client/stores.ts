@@ -1,4 +1,5 @@
 "use client";
+import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
 
 import { useSyncExternalStore } from "react";
 
@@ -67,6 +68,8 @@ export interface CartLine {
   variantId: string;
   productId: string;
   handle: string;
+  /** Absent on carts saved before quantity offers existed; the offer then waits until checkout. */
+  sku?: string;
   name: string;
   variantTitle: string;
   /** price shown when added — server re-prices at checkout */
@@ -126,7 +129,9 @@ export const cartActions = {
 };
 
 export const cartCount = (s: CartState) => s.lines.reduce((n, l) => n + l.quantity, 0);
-export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + l.quantity * l.price, 0);
+/** What the basket costs, quantity offers included, so the drawer does not promise the wrong sum. */
+export const cartLineTotal = (l: CartLine) => offerLineTotal(l.sku, l.quantity, l.price) ?? l.quantity * l.price;
+export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + cartLineTotal(l), 0);
 
 /* ---------- Wishlist & recently viewed (product ids only) ---------- */
 export const wishlistStore = createLocalStore<string[]>("ovian.wishlist.v1", []);

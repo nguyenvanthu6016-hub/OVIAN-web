@@ -12,6 +12,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
+import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
 import { routes } from "@/lib/routes";
 import { cartActions, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote, fetchUpsellOffer } from "@/lib/client/quote";
@@ -94,7 +95,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     if (!hydrated || reportedCheckout.current || !cart.lines.length) return;
     reportedCheckout.current = true;
     track("InitiateCheckout", {
-      value: cart.lines.reduce((s, l) => s + l.price * l.quantity, 0),
+      value: cart.lines.reduce((s, l) => s + (offerLineTotal(l.sku, l.quantity, l.price) ?? l.price * l.quantity), 0),
       currency: "VND",
       content_ids: cart.lines.map((l) => l.variantId),
       content_type: "product",
@@ -389,6 +390,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
                     price={priced?.unitPrice ?? l.price}
                     compareAt={priced?.compareAtPrice ?? l.compareAt}
                     quantity={priced?.quantity ?? l.quantity}
+                    total={priced?.lineTotal}
                     locale={locale}
                     dict={dict}
                   />
@@ -565,26 +567,35 @@ function deliveryEstimate(days: [number, number] | null, dict: Pick<D, "promo">)
 
 /** A cart line in the order summary: struck original price, the price paid, and the saving. */
 function SummaryLinePrice({
-  price, compareAt, quantity, locale, dict,
+  price, compareAt, quantity, total, locale, dict,
 }: {
   price: number;
   compareAt?: number | null;
   quantity: number;
+  /**
+   * What this line actually costs, when that is not price x quantity. A quantity offer is
+   * marginal -- the third one is cheaper than the first -- so it has no single unit price to
+   * multiply out, and the server's figure is the only honest one to print.
+   */
+  total?: number;
   locale: Locale;
   dict: Pick<D, "cart">;
 }) {
-  const onSale = compareAt != null && compareAt > price;
-  const off = onSale ? Math.round((1 - price / compareAt) * 100) : 0;
+  const charged = total ?? price * quantity;
+  // Struck through: the sale price it was marked down from, or, on a quantity offer, what the
+  // same basket would have cost one at a time.
+  const was = compareAt != null && compareAt > price ? compareAt * quantity : price * quantity > charged ? price * quantity : null;
+  const off = was ? Math.round((1 - charged / was) * 100) : 0;
   return (
     <span className="shrink-0 text-right">
-      {onSale ? (
+      {was ? (
         <>
-          <s className="block text-caption font-normal text-ink-muted">{formatPrice(compareAt * quantity, locale)}</s>
-          <span className="block font-semibold text-green">{formatPrice(price * quantity, locale)}</span>
+          <s className="block text-caption font-normal text-ink-muted">{formatPrice(was, locale)}</s>
+          <span className="block font-semibold text-green">{formatPrice(charged, locale)}</span>
           <span className="block text-caption text-green">{t(dict.cart.saved, { percent: off })}</span>
         </>
       ) : (
-        formatPrice(price * quantity, locale)
+        formatPrice(charged, locale)
       )}
     </span>
   );

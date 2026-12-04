@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/i18n/format";
 import { cartActions, cartDrawer, pushRecent } from "@/lib/client/stores";
 import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
-import { breakForSku, bulkSaving, bulkUnitPrice } from "@/lib/checkout/quantity-breaks";
+import { offerLineTotal, offerTable } from "@/lib/checkout/quantity-breaks";
 import type { CertificateCard } from "@/lib/product/certificates";
 
 import { QuantityStepper } from "@/components/cart/quantity";
@@ -39,10 +39,10 @@ export interface ReviewSummary {
   averageText: string;
 }
 
+/** One row of the quantity offer, as the shopper reads it: take this many, pay this. */
 export interface BulkOffer {
-  minQuantity: number;
-  unitPrice: number;
-  /** Saving per item against the shop's own price. */
+  quantity: number;
+  total: number;
   saving: number;
 }
 
@@ -90,11 +90,7 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
   }, [product, sel]);
 
   // Read from the selected variant, so a product whose variants differ says the right thing.
-  const offer = breakForSku(variant?.sku);
-  const bulkOffer: BulkOffer | null =
-    offer && variant && offer.unitPrice < variant.price
-      ? { minQuantity: offer.minQuantity, unitPrice: offer.unitPrice, saving: bulkSaving(variant.sku, variant.price) }
-      : null;
+  const bulkRows: BulkOffer[] = variant ? offerTable(variant.sku, variant.price) : [];
   const max = variant?.inventoryQuantity ?? null;
   const available = !!variant?.available;
   const low = available && max !== null && max <= 3;
@@ -110,9 +106,9 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
     if (!variant || !available) return;
     // The quantity offer is applied by the server, so the value Meta is told has to be the one
     // the shopper will be charged, not the shelf price multiplied out.
-    const unit = bulkUnitPrice(variant.sku, qty, variant.price) ?? variant.price;
+    const value = offerLineTotal(variant.sku, qty, variant.price) ?? variant.price * qty;
     track("AddToCart", {
-      value: unit * qty,
+      value,
       currency: "VND",
       content_ids: [variant.id],
       content_type: "product",
@@ -123,6 +119,7 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
         variantId: variant.id,
         productId: product.id,
         handle: product.handle,
+        sku: variant.sku,
         name: product.name.value,
         variantTitle: Object.keys(variant.options).length ? variant.title : "",
         price: variant.price,
@@ -202,15 +199,18 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
             </fieldset>
           ))}
 
-          {bulkOffer ? (
-            <p className="mt-3 rounded-sm border border-yellow bg-surface-alt px-3 py-2 text-small" data-testid="bulk-offer">
-              <span className="font-semibold text-green">
-                {t(dict.product.bulkOffer, { count: bulkOffer.minQuantity, price: formatPrice(bulkOffer.unitPrice, locale) })}
-              </span>
-              {bulkOffer.saving > 0 ? (
-                <span className="text-ink-muted">{" "}{t(dict.product.bulkSaving, { amount: formatPrice(bulkOffer.saving * bulkOffer.minQuantity, locale) })}</span>
-              ) : null}
-            </p>
+          {bulkRows.length ? (
+            <div className="mt-3 rounded-sm border border-yellow bg-surface-alt px-3 py-2 text-small" data-testid="bulk-offer">
+              <p className="font-semibold text-green">{dict.product.bulkTitle}</p>
+              <ul className="mt-1 space-y-0.5">
+                {bulkRows.map((r) => (
+                  <li key={r.quantity} className="flex flex-wrap items-baseline gap-x-2">
+                    <span>{t(dict.product.bulkRow, { count: r.quantity, total: formatPrice(r.total, locale) })}</span>
+                    <span className="text-caption text-ink-muted">{t(dict.product.bulkSaving, { amount: formatPrice(r.saving, locale) })}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           <p className={cx("mt-5 flex items-center gap-2 text-small", available ? "text-green" : "text-danger")} aria-live="polite">

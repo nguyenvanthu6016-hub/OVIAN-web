@@ -103,7 +103,8 @@ export const en: typeof vi = {
     trustSupportChat: "Questions about an order or a return: message OVIAN.",
   },
   product: {
-    bulkOffer: "From {count}: {price} each",
+    bulkTitle: "The more you take, the less it costs",
+    bulkRow: "{count}: {total}",
     bulkSaving: "— save {amount}",
     buyNow: "Buy now",
     addToCart: "Add to cart",

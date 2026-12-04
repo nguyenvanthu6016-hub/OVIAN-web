@@ -243,19 +243,30 @@ describe("a quantity offer", () => {
     expect(q.bulkSavings).toBe(0);
   });
 
-  it("drops every one to 79.000 from two", () => {
+  it("takes 40.000 off the pair", () => {
     const q = price(2);
-    expect(q.lines[0]).toMatchObject({ unitPrice: 79_000, lineTotal: 158_000, bulk: true, listUnitPrice: 99_000 });
+    // The unit price stays the shelf price: the offer is marginal and does not multiply out, so
+    // it is carried as a discount on the line instead.
+    expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 158_000, bulk: true, listUnitPrice: 99_000, bulkDiscount: 40_000 });
     expect(q.bulkSavings).toBe(40_000);
     // Two items, so delivery is free as well.
     expect(q.shippingFee).toBe(0);
     expect(q.total).toBe(158_000);
   });
 
-  it("applies to every one of three, not just the first two", () => {
+  it("keeps the 40.000 and adds the third at 89.000", () => {
     const q = price(3);
-    expect(q.lines[0]?.lineTotal).toBe(237_000);
-    expect(q.bulkSavings).toBe(60_000);
+    expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 247_000, bulkDiscount: 50_000 });
+    expect(q.bulkSavings).toBe(50_000);
+    expect(q.total).toBe(247_000);
+  });
+
+  it("keeps unit price x quantity - discount equal to the line total, whatever the quantity", () => {
+    // Sapo and the order sheet both rely on this; a line that does not add up is a wrong order.
+    for (const n of [1, 2, 3, 4, 5, 7, 10]) {
+      const l = price(n).lines[0]!;
+      expect(l.unitPrice * l.quantity - (l.bulkDiscount ?? 0), `${n} cái`).toBe(l.lineTotal);
+    }
   });
 
   it("refuses the voucher on top, and says why", () => {

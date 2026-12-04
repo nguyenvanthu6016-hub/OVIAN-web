@@ -1,7 +1,7 @@
 import type { Coupon, FulfillmentMethod, OrderLine, Product, Variant } from "@/lib/commerce/types";
 import { quoteShipping, type ShippingQuote, type ShippingRuleSet } from "./shipping";
 import { isUpsellEligible, upsellUnitPrice, type UpsellQuantity } from "./upsell";
-import { bulkUnitPrice } from "./quantity-breaks";
+import { offerLineTotal } from "./quantity-breaks";
 
 export type QuoteChange =
   | { kind: "price"; variantId: string; name: string; from: number; to: number }
@@ -63,9 +63,12 @@ export function priceCart(input: PricingInput): Quote {
     if (l.seenPrice !== undefined && l.seenPrice !== variant.price) {
       changes.push({ kind: "price", variantId, name: product.name.value, from: l.seenPrice, to: variant.price });
     }
-    // "Mua từ 2 cái còn 79.000": looked up here from the quantity, never sent by the browser.
-    const bulk = bulkUnitPrice(variant.sku, quantity, variant.price);
-    const unitPrice = bulk ?? variant.price;
+    // "Mua 2 giảm 40.000, từ cái thứ 3 mỗi cái 89.000": looked up here from the quantity, never
+    // sent by the browser. The unit price stays the shelf price; what the offer takes off is a
+    // discount on the line, because the rate is marginal and does not multiply out.
+    const unitPrice = variant.price;
+    const offerTotal = offerLineTotal(variant.sku, quantity, unitPrice);
+    const bulkDiscount = offerTotal === null ? 0 : unitPrice * quantity - offerTotal;
     lines.push({
       variantId,
       productId: product.id,
@@ -75,8 +78,8 @@ export function priceCart(input: PricingInput): Quote {
       quantity,
       unitPrice,
       ...(variant.compareAtPrice && variant.compareAtPrice > unitPrice ? { compareAtPrice: variant.compareAtPrice } : {}),
-      ...(bulk !== null ? { bulk: true as const, listUnitPrice: variant.price } : {}),
-      lineTotal: unitPrice * quantity,
+      ...(bulkDiscount > 0 ? { bulk: true as const, listUnitPrice: unitPrice, bulkDiscount } : {}),
+      lineTotal: offerTotal ?? unitPrice * quantity,
     });
   }
 
@@ -116,7 +119,7 @@ export function priceCart(input: PricingInput): Quote {
   // Decided with the owner on 2026-11-30: a basket already on a quantity offer does not also
   // take the voucher. One discount at a time, and the checkout says so rather than letting the
   // shopper tap a voucher that quietly does nothing.
-  const bulkSavings = lines.reduce((s, l) => s + (l.bulk && l.listUnitPrice ? (l.listUnitPrice - l.unitPrice) * l.quantity : 0), 0);
+  const bulkSavings = lines.reduce((s, l) => s + (l.bulkDiscount ?? 0), 0);
   const bulkActive = bulkSavings > 0;
 
   let coupon: Quote["coupon"] = null;

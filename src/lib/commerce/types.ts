@@ -176,10 +176,19 @@ export interface OrderLine {
   compareAtPrice?: number;
   /** true when this line came from the checkout upsell, priced at the deeper discount. */
   upsell?: true;
-  /** true when the quantity earned a cheaper unit price; `unitPrice` is already that price. */
+  /** true when the quantity earned a discount; see `bulkDiscount` for how much. */
   bulk?: true;
   /** The shop's ordinary price for one, kept so the saving can be shown. */
   listUnitPrice?: number;
+  /**
+   * Taken off this line by a quantity offer. The offer is marginal — the third one costs less than
+   * the first — so there is no single discounted unit price that multiplies out. `unitPrice` stays
+   * the shelf price and the offer is carried here instead, which is also how the order systems
+   * want it: one line at the real price, plus a stated promotion.
+   *
+   * The invariant every consumer may rely on: unitPrice × quantity − bulkDiscount === lineTotal.
+   */
+  bulkDiscount?: number;
   lineTotal: number;
 }
 

@@ -101,7 +101,8 @@ export const vi = {
     trustSupportChat: "Cần hỗ trợ đơn hàng hay đổi trả, nhắn cho OVIAN.",
   },
   product: {
-    bulkOffer: "Mua từ {count} cái: {price}/cái",
+    bulkTitle: "Mua càng nhiều càng rẻ",
+    bulkRow: "{count} cái: {total}",
     bulkSaving: "— tiết kiệm {amount}",
     buyNow: "Mua ngay",
     addToCart: "Thêm vào giỏ",
