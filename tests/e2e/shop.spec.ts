@@ -667,8 +667,8 @@ test.describe("a quantity offer", () => {
     await expect(offer).toContainText("Mua 3 cái");
     await expect(offer).toContainText("229.000");
     await expect(offer).toContainText("68.000"); // saved on three
-    // The deepest rung is the one the shop steers towards.
-    await expect(offer).toContainText("Gói chủ lực");
+    // The badge marks the deepest-saving rung; its wording is the owner's, not a measurement.
+    await expect(offer).toContainText("Khách hay chọn nhất");
   });
 
   test("one is the ordinary price; two takes 40.000 off @mobile", async ({ page }) => {

@@ -229,7 +229,9 @@ export function ProductPurchase({
           {bulkRows.length ? (
             <ul className="mt-3 divide-y divide-line overflow-hidden rounded-sm border border-line" data-testid="bulk-offer">
               {bulkRows.map((r) => {
-                // The deepest saving on the ladder is the one the shop is steering towards.
+                // Marks the rung with the deepest saving -- that, and only that, is what this
+                // computes. The owner chose wording about how often it is chosen (2026-12-05);
+                // nothing here counts orders, so do not read the badge as a measurement.
                 const best = r.saving > 0 && r.saving === Math.max(...bulkRows.map((x) => x.saving));
                 return (
                   <li key={r.quantity} className={cx("flex items-center gap-3 px-3 py-2.5", best && "bg-surface-alt")}>

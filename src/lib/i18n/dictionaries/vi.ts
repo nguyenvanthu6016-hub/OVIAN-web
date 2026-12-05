@@ -106,7 +106,7 @@ export const vi = {
     ladderShip: "+ {fee} ship",
     ladderFreeShip: "Miễn phí ship",
     ladderSaving: "Tiết kiệm {amount} tiền sản phẩm",
-    ladderBest: "Gói chủ lực",
+    ladderBest: "Khách hay chọn nhất",
     buyNow: "Mua ngay",
     addToCart: "Thêm vào giỏ",
     added: "Đã thêm vào giỏ",

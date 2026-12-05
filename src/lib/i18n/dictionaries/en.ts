@@ -108,7 +108,7 @@ export const en: typeof vi = {
     ladderShip: "+ {fee} delivery",
     ladderFreeShip: "Free delivery",
     ladderSaving: "Saves {amount} on the lamps",
-    ladderBest: "Best value",
+    ladderBest: "Most chosen",
     buyNow: "Buy now",
     addToCart: "Add to cart",
     added: "Added to cart",
