@@ -649,7 +649,7 @@ test("the strongest reasons to buy are on the product page, not behind a link @m
 });
 
 /**
- * "Mua 2 giảm 40.000, từ cái thứ 3 mỗi cái 89.000." The money, end to end: what the product page
+ * "Mua 2 giảm 40.000, từ cái thứ 3 mỗi cái 71.000." The money, end to end: what the product page
  * promises has to be what the checkout charges, and the voucher must stand down rather than
  * silently fail. The rate is marginal, so the third one must not take back the pair's discount.
  */
@@ -660,11 +660,15 @@ test.describe("a quantity offer", () => {
     await page.goto(`/vi/products/${LAMP}`);
     const offer = page.getByTestId("bulk-offer");
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText("Mua càng nhiều càng rẻ");
-    await expect(offer).toContainText("2 cái: 158.000");
+    await expect(offer).toContainText("Mua 1 cái");
+    await expect(offer).toContainText("Mua 2 cái");
+    await expect(offer).toContainText("158.000");
     await expect(offer).toContainText("40.000"); // saved on two
-    await expect(offer).toContainText("3 cái: 247.000");
-    await expect(offer).toContainText("50.000"); // saved on three
+    await expect(offer).toContainText("Mua 3 cái");
+    await expect(offer).toContainText("229.000");
+    await expect(offer).toContainText("68.000"); // saved on three
+    // The deepest rung is the one the shop steers towards.
+    await expect(offer).toContainText("Gói chủ lực");
   });
 
   test("one is the ordinary price; two takes 40.000 off @mobile", async ({ page }) => {
@@ -686,7 +690,7 @@ test.describe("a quantity offer", () => {
     await expect(page.getByTestId("total")).toContainText("158.000");
   });
 
-  test("the third one is 89.000 and does not take the pair's discount back @mobile", async ({ page }) => {
+  test("the third one is 71.000 and does not take the pair's discount back @mobile", async ({ page }) => {
     await addToCart(page, LAMP);
     await page.goto("/vi/cart");
     const more = page.getByRole("button", { name: "Tăng số lượng" }).first();
@@ -695,9 +699,83 @@ test.describe("a quantity offer", () => {
     await page.goto("/vi/checkout");
     await fillContact(page);
     await fillDelivery(page, "ha-noi");
-    // 158.000 for the pair plus 89.000, not three at 89.000 and the 40.000 given back.
-    await expect(page.getByTestId("subtotal")).toContainText("247.000");
-    await expect(page.getByTestId("total")).toContainText("247.000");
+    // 158.000 for the pair plus 71.000, not three at a flat rate with the 40.000 given back.
+    await expect(page.getByTestId("subtotal")).toContainText("229.000");
+    await expect(page.getByTestId("total")).toContainText("229.000");
+  });
+
+  /**
+   * "Mua thêm cái thứ 4 chỉ 59.000", shown at the checkout to a basket that stopped at three.
+   * It must not be reachable any other way: a shopper who picks four on the product page pays
+   * the ordinary 300.000, which is the whole reason the offer is worth accepting.
+   */
+  test.describe("the offer of one more", () => {
+    async function threeInTheBasket(page: Page) {
+      await addToCart(page, LAMP);
+      await page.goto("/vi/cart");
+      const more = page.getByRole("button", { name: "Tăng số lượng" }).first();
+      await more.click();
+      await more.click();
+      await page.goto("/vi/checkout");
+      await fillContact(page);
+      await fillDelivery(page, "ha-noi");
+    }
+
+    test("is shown to a basket of three, and takes it to 288.000 @mobile", async ({ page }) => {
+      await threeInTheBasket(page);
+      const card = page.getByTestId("topup-offer");
+      await expect(card).toBeVisible();
+      await expect(card).toContainText("59.000");
+      // Struck through: 71.000, what a fourth costs by simply raising the quantity -- not the
+      // 99.000 shelf price, which nobody in this basket would have paid.
+      await expect(card).toContainText("71.000");
+      await expect(page.getByTestId("topup-total")).toContainText("288.000");
+
+      await page.getByTestId("topup-add").click();
+      await expect(page.getByTestId("total")).toContainText("288.000");
+      await expect(page.getByTestId("subtotal")).toContainText("288.000");
+      // Taken: the card goes, because the basket is no longer the one it is for.
+      await expect(card).toBeHidden();
+    });
+
+    test("is not shown to a basket of four, which pays the ordinary price @mobile", async ({ page }) => {
+      await addToCart(page, LAMP);
+      await page.goto("/vi/cart");
+      const more = page.getByRole("button", { name: "Tăng số lượng" }).first();
+      await more.click();
+      await more.click();
+      await more.click();
+      await page.goto("/vi/checkout");
+      await fillContact(page);
+      await fillDelivery(page, "ha-noi");
+      await expect(page.getByTestId("topup-offer")).toBeHidden();
+      await expect(page.getByTestId("total")).toContainText("300.000");
+    });
+
+    test("is not shown to a basket of one or two @mobile", async ({ page }) => {
+      await addToCart(page, LAMP);
+      await page.goto("/vi/checkout");
+      await fillContact(page);
+      await fillDelivery(page, "ha-noi");
+      await expect(page.getByTestId("topup-offer")).toBeHidden();
+
+      await page.goto("/vi/cart");
+      await page.getByRole("button", { name: "Tăng số lượng" }).first().click();
+      await page.goto("/vi/checkout");
+      await fillDelivery(page, "ha-noi");
+      await expect(page.getByTestId("topup-offer")).toBeHidden();
+    });
+
+    test("tells Meta the 59.000 it charges for the extra one @mobile", async ({ page }) => {
+      await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+      await threeInTheBasket(page);
+      await page.getByTestId("topup-add").click();
+      await expect.poll(() => page.evaluate(() => {
+        const q = (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue ?? [];
+        const adds = q.filter((a) => String(a[1]) === "AddToCart");
+        return (adds.at(-1)?.[2] as { value?: number } | undefined)?.value ?? null;
+      })).toBe(59_000);
+    });
   });
 
   test("stands the voucher down instead of letting it quietly fail @mobile", async ({ page }) => {
@@ -740,6 +818,6 @@ test.describe("a quantity offer", () => {
       const q = (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue ?? [];
       const e = q.find((a) => String(a[1]) === "InitiateCheckout");
       return (e?.[2] as { value?: number } | undefined)?.value ?? null;
-    })).toBe(247_000);
+    })).toBe(229_000);
   });
 });

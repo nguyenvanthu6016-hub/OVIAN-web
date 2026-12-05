@@ -5,7 +5,7 @@ import { CommerceUnavailableError, OrderOutcomeUnknownError, type Order } from "
 import { OrderRefusedError } from "@/lib/orders/sheets";
 import { getContent } from "@/lib/cms";
 import { beginCheckout, finishCheckout, PENDING_STALE_MS, releaseCheckout } from "./idempotency";
-import type { Quote } from "./pricing";
+import type { QuoteWithOffers } from "./quote";
 import { storePickupEnabled } from "./fulfillment";
 import { buildQuote } from "./quote";
 import type { OrderRequest } from "./schema";
@@ -14,8 +14,8 @@ export type PlaceOrderResult =
   | { kind: "created"; order: PublicOrderConfirmation }
   | { kind: "processing" }
   | { kind: "unknown" }
-  | { kind: "changed"; quote: Quote }
-  | { kind: "not-orderable"; quote: Quote }
+  | { kind: "changed"; quote: QuoteWithOffers }
+  | { kind: "not-orderable"; quote: QuoteWithOffers }
   | { kind: "conflict" }
   | { kind: "disabled" }
   | { kind: "pickup-disabled" }
@@ -101,7 +101,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
     await finishCheckout(req.checkoutId, { status: "pending", fingerprint: fp, startedAt: Date.now() });
   }
 
-  let quote: Quote;
+  let quote: QuoteWithOffers;
   try {
     quote = await buildQuote({
       lines: req.lines,
@@ -109,6 +109,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
       fulfillment: req.fulfillment,
       provinceCode: req.fulfillment === "delivery" ? req.address?.provinceCode : null,
       upsell: req.upsell,
+      topup: req.topup,
     });
   } catch (e) {
     await releaseCheckout(req.checkoutId);

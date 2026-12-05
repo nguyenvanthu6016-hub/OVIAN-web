@@ -6,7 +6,7 @@ const LIST = 99_000;
 
 describe("the offer the owner agreed", () => {
   it("is the 0.3W night light, written against its 99.000 shelf price", () => {
-    expect(QUANTITY_OFFERS).toContainEqual({ sku: LAMP, listPrice: LIST, unitPrices: [99_000, 59_000, 89_000] });
+    expect(QUANTITY_OFFERS).toContainEqual({ sku: LAMP, listPrice: LIST, unitPrices: [99_000, 59_000, 71_000] });
   });
 
   it("is found however the SKU is typed", () => {
@@ -22,14 +22,14 @@ describe("the offer the owner agreed", () => {
 });
 
 describe("what a basket of them costs", () => {
-  // The table the owner wrote on 2026-12-04, checked figure by figure.
+  // The table the owner wrote on 2026-12-05, checked figure by figure.
   it.each([
     [1, null],
     [2, 158_000],
-    [3, 247_000],
-    [4, 336_000],
-    [5, 425_000],
-    [10, 870_000],
+    [3, 229_000],
+    [4, 300_000],
+    [5, 371_000],
+    [10, 726_000],
   ])("%i of them cost %s", (quantity, total) => {
     expect(offerLineTotal(LAMP, quantity, LIST)).toBe(total);
   });
@@ -39,8 +39,14 @@ describe("what a basket of them costs", () => {
   });
 
   it("keeps the 40.000 off the pair when a third is added", () => {
-    // The third one adds 89.000 and takes nothing back: 247.000, not 3 x 89.000.
-    expect(offerLineTotal(LAMP, 3, LIST)! - offerLineTotal(LAMP, 2, LIST)!).toBe(89_000);
+    // The third one adds 71.000 and takes nothing back: 229.000, not three at a flat rate.
+    expect(offerLineTotal(LAMP, 3, LIST)! - offerLineTotal(LAMP, 2, LIST)!).toBe(71_000);
+  });
+
+  it("charges the same 71.000 for every one past the third", () => {
+    for (let q = 4; q <= 12; q += 1) {
+      expect(offerLineTotal(LAMP, q, LIST)! - offerLineTotal(LAMP, q - 1, LIST)!, `cái thứ ${q}`).toBe(71_000);
+    }
   });
 
   it("never costs more per extra one than buying it alone", () => {
@@ -85,8 +91,8 @@ describe("when the shop's own price moves", () => {
 describe("what the shopper is told they saved", () => {
   it("counts against paying the shelf price for each", () => {
     expect(offerDiscount(LAMP, 2, LIST)).toBe(40_000); // 198.000 - 158.000
-    expect(offerDiscount(LAMP, 3, LIST)).toBe(50_000); // 297.000 - 247.000
-    expect(offerDiscount(LAMP, 4, LIST)).toBe(60_000);
+    expect(offerDiscount(LAMP, 3, LIST)).toBe(68_000); // 297.000 - 229.000
+    expect(offerDiscount(LAMP, 4, LIST)).toBe(96_000);
   });
 
   it("is nothing when no offer applies", () => {
@@ -96,12 +102,12 @@ describe("what the shopper is told they saved", () => {
   });
 });
 
-describe("the table shown on the product page", () => {
-  it("starts at the first quantity that saves anything", () => {
+describe("the ladder shown on the product page", () => {
+  it("starts at one, so the cheaper rungs have something to beat", () => {
     expect(offerTable(LAMP, LIST)).toEqual([
+      { quantity: 1, total: 99_000, saving: 0 },
       { quantity: 2, total: 158_000, saving: 40_000 },
-      { quantity: 3, total: 247_000, saving: 50_000 },
-      { quantity: 4, total: 336_000, saving: 60_000 },
+      { quantity: 3, total: 229_000, saving: 68_000 },
     ]);
   });
 

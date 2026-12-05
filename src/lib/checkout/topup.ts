@@ -1,0 +1,70 @@
+import { offerLineTotal } from "./quantity-breaks";
+
+/**
+ * "Mua thêm cái thứ 4 chỉ 59.000" — offered at the checkout to a basket that already holds three
+ * of one product, and only there.
+ *
+ * It is deliberately not part of the quantity table in ./quantity-breaks. A shopper who picks
+ * four on the product page pays the ordinary 300.000; this is a nudge shown to someone who has
+ * stopped at three, which is the moment the owner wants to act on. Keeping it out of the table is
+ * what makes those two prices differ.
+ *
+ * Nothing here is decided by the browser. The checkout says only that it accepted the offer; the
+ * server re-checks the basket, the price and the signature, and prices the line itself.
+ */
+
+/** The product the offer is for. One SKU, because this is a promotion rather than a feature. */
+export const TOPUP_SKU = "DEN-ST-LN04";
+
+/** Offered only to a basket holding exactly this many of it. */
+export const TOPUP_AT_QUANTITY = 3;
+
+/** What the extra one costs under the offer. */
+export const TOPUP_UNIT_PRICE = 59_000;
+
+/** An offer the customer did not act on quickly is not honoured — prices move. */
+export const TOPUP_TTL_MS = 6 * 3600_000;
+
+const isTopupSku = (sku: string | null | undefined): boolean =>
+  !!sku && sku.trim().toUpperCase() === TOPUP_SKU.toUpperCase();
+
+/**
+ * Is this line the basket the offer is for? True only at exactly the offered quantity: a basket
+ * of four has either taken the offer already or chosen four outright, and neither is offered it
+ * again.
+ */
+export function topupOffered(sku: string | null | undefined, quantity: number, listPrice: number): boolean {
+  if (!isTopupSku(sku) || quantity !== TOPUP_AT_QUANTITY) return false;
+  // Rides on the quantity table, so a price change in Sapo stands this down with everything else.
+  return offerLineTotal(sku, quantity, listPrice) !== null;
+}
+
+/**
+ * What the line costs once the offer is taken, or null when it does not apply.
+ *
+ * Honoured at exactly one quantity — the offered basket plus the one extra. Change the quantity
+ * afterwards and the ordinary table takes over, so there is no way to carry a 59.000 unit into a
+ * basket of ten.
+ */
+export function topupLineTotal(sku: string | null | undefined, quantity: number, listPrice: number): number | null {
+  if (!isTopupSku(sku) || quantity !== TOPUP_AT_QUANTITY + 1) return null;
+  const base = offerLineTotal(sku, TOPUP_AT_QUANTITY, listPrice);
+  if (base === null) return null;
+  const total = base + TOPUP_UNIT_PRICE;
+  // Never dearer than simply buying that many: the offer can only ever be the better deal.
+  const ordinary = offerLineTotal(sku, quantity, listPrice) ?? listPrice * quantity;
+  return total < ordinary ? total : null;
+}
+
+/**
+ * What one more would cost without the offer — the honest figure to strike through.
+ *
+ * Not the 99.000 shelf price: a shopper who simply raised the quantity to four would pay 71.000
+ * for it, so 99.000 would advertise a saving nobody could otherwise have missed out on.
+ */
+export function topupOrdinaryUnitPrice(sku: string | null | undefined, listPrice: number): number {
+  const three = offerLineTotal(sku, TOPUP_AT_QUANTITY, listPrice);
+  const four = offerLineTotal(sku, TOPUP_AT_QUANTITY + 1, listPrice);
+  if (three === null || four === null) return listPrice;
+  return four - three;
+}

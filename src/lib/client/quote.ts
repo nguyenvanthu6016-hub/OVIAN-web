@@ -1,14 +1,16 @@
 "use client";
 
-import type { Quote, QuoteChange } from "@/lib/checkout/pricing";
+import type { QuoteChange } from "@/lib/checkout/pricing";
+import type { QuoteWithOffers } from "@/lib/checkout/quote";
 import type { AcceptedUpsell, UpsellOffer } from "@/lib/checkout/upsell-offer";
+import type { AcceptedTopup } from "@/lib/checkout/topup-offer";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import type { CartLine } from "./stores";
 
-export type QuoteResult = { ok: true; quote: Quote } | { ok: false; error: "unavailable" | "rate-limited" | "validation" | "network" };
+export type QuoteResult = { ok: true; quote: QuoteWithOffers } | { ok: false; error: "unavailable" | "rate-limited" | "validation" | "network" };
 
 export async function fetchQuote(body: {
   lines: CartLine[];
@@ -16,6 +18,7 @@ export async function fetchQuote(body: {
   fulfillment: "delivery" | "pickup";
   provinceCode?: string | null;
   upsell?: AcceptedUpsell | null;
+  topup?: AcceptedTopup | null;
 }, signal?: AbortSignal): Promise<QuoteResult> {
   try {
     const res = await fetch("/api/checkout/quote", {
@@ -28,9 +31,10 @@ export async function fetchQuote(body: {
         fulfillment: body.fulfillment,
         provinceCode: body.provinceCode || null,
         upsell: body.upsell ?? null,
+        topup: body.topup ?? null,
       }),
     });
-    if (res.ok) return { ok: true, quote: ((await res.json()) as { quote: Quote }).quote };
+    if (res.ok) return { ok: true, quote: ((await res.json()) as { quote: QuoteWithOffers }).quote };
     if (res.status === 503) return { ok: false, error: "unavailable" };
     if (res.status === 429) return { ok: false, error: "rate-limited" };
     return { ok: false, error: "validation" };

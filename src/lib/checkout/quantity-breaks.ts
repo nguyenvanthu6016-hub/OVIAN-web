@@ -26,20 +26,21 @@ export interface QuantityOffer {
 }
 
 /**
- * Agreed with the owner on 2026-12-04 for the 0.3W night light, replacing the flat "two or more at
- * 79.000" of 2026-11-30:
+ * Agreed with the owner on 2026-12-05 for the 0.3W night light, replacing the 2026-12-04 table:
  *
  *   1 cái  →  99.000
- *   2 cái  → 158.000   (giảm 40.000 cho cặp — tức 79.000 mỗi cái)
- *   3 cái  → 247.000   (cái thứ ba trở đi: 89.000, giảm 10%)
- *   4 cái  → 336.000
- *   n cái  → 158.000 + (n−2) × 89.000
+ *   2 cái  → 158.000   (giảm 40.000 — 79.000 mỗi cái)
+ *   3 cái  → 229.000   (tiết kiệm 68.000 — khoảng 76.333 mỗi cái)
+ *   4 cái  → 300.000
+ *   n cái  → 158.000 + (n−2) × 71.000
  *
  * The second entry is 59.000 because that is what the second unit costs once the agreed 40.000
- * comes off the pair: 99.000 − 40.000. It is not a price shown anywhere; only the line total is.
+ * comes off the pair: 99.000 − 40.000. Neither it nor the 71.000 is a price shown anywhere; only
+ * line totals are. A fourth bought outright costs the ordinary 71.000 — the cheaper fourth is a
+ * checkout offer, and lives in ./topup.
  */
 export const QUANTITY_OFFERS: readonly QuantityOffer[] = [
-  { sku: "DEN-ST-LN04", listPrice: 99_000, unitPrices: [99_000, 59_000, 89_000] },
+  { sku: "DEN-ST-LN04", listPrice: 99_000, unitPrices: [99_000, 59_000, 71_000] },
 ];
 
 /** The offer attached to a SKU, whatever the basket holds — for telling a shopper it exists. */
@@ -75,22 +76,28 @@ export function offerDiscount(sku: string | null | undefined, quantity: number, 
 
 export interface OfferRow {
   quantity: number;
+  /** What the products cost at this quantity, delivery excluded. */
   total: number;
+  /** Against paying the shelf price for each; 0 on the row that earns nothing. */
   saving: number;
 }
 
 /**
- * The offer written out as the shopper reads it — one row per quantity that saves something.
+ * The offer written out as a ladder the shopper can compare, starting at one.
  *
- * Stops at `upTo` because a product page is not a price list: the first few rows show the shape of
- * the deal, and the checkout charges the real figure however many they take.
+ * The first row earns nothing and is there precisely so the others have something to be cheaper
+ * than. Empty for a product with no offer, so a page can ask without checking first.
+ *
+ * Stops at `upTo` because a product page is not a price list: a few rungs show the shape of the
+ * deal, and the checkout charges the real figure however many they take.
  */
-export function offerTable(sku: string | null | undefined, listPrice: number, upTo = 4): OfferRow[] {
+export function offerTable(sku: string | null | undefined, listPrice: number, upTo = 3): OfferRow[] {
+  if (!offerForSku(sku)) return [];
   const rows: OfferRow[] = [];
-  for (let q = 2; q <= upTo; q += 1) {
-    const total = offerLineTotal(sku, q, listPrice);
-    if (total === null) continue;
+  for (let q = 1; q <= upTo; q += 1) {
+    const total = offerLineTotal(sku, q, listPrice) ?? listPrice * q;
     rows.push({ quantity: q, total, saving: listPrice * q - total });
   }
-  return rows;
+  // Nothing to compare: the offer has stood down, so the page should show no ladder at all.
+  return rows.some((r) => r.saving > 0) ? rows : [];
 }

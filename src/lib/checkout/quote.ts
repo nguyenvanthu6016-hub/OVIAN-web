@@ -2,6 +2,7 @@ import "server-only";
 import { getCommerce } from "@/lib/commerce";
 import { getContent } from "@/lib/cms";
 import { priceCart, type Quote } from "./pricing";
+import { buildTopupOffer, verifyTopup, type AcceptedTopup, type TopupOffer } from "./topup-offer";
 import { verifyUpsell, type AcceptedUpsell } from "./upsell-offer";
 import { findHouseVoucher } from "./voucher";
 
@@ -12,12 +13,20 @@ export interface QuoteInput {
   provinceCode?: string | null;
   /** Straight from the browser — the signature is checked here, never trusted. */
   upsell?: AcceptedUpsell | null;
+  /** Likewise: the "one more for 59.000" offer the checkout says it accepted. */
+  topup?: AcceptedTopup | null;
+}
+
+/** A quote, plus the checkout offer this basket has earned but not yet taken. */
+export interface QuoteWithOffers extends Quote {
+  topupOffer: TopupOffer | null;
 }
 
 /** Authoritative server-side quote: fresh stock & prices, verified coupon, configured shipping. */
-export async function buildQuote(req: QuoteInput): Promise<Quote> {
+export async function buildQuote(req: QuoteInput): Promise<QuoteWithOffers> {
   const commerce = getCommerce();
   const upsell = verifyUpsell(req.upsell);
+  const topup = verifyTopup(req.topup);
   // One lookup covers the cart and the upsell, so the offer is priced from live data like any line.
   const variantIds = [...new Set([...req.lines.map((l) => l.variantId), ...(upsell ? [upsell.variantId] : [])])];
   const [variants, coupon, shippingRules] = await Promise.all([
@@ -27,7 +36,7 @@ export async function buildQuote(req: QuoteInput): Promise<Quote> {
     req.couponCode ? (findHouseVoucher(req.couponCode) ?? commerce.findCoupon(req.couponCode)) : Promise.resolve(null),
     getContent().shippingRules(),
   ]);
-  return priceCart({
+  const quote = priceCart({
     lines: req.lines,
     variants,
     coupon,
@@ -36,5 +45,21 @@ export async function buildQuote(req: QuoteInput): Promise<Quote> {
     provinceCode: req.provinceCode,
     shippingRules,
     upsell,
+    topup,
   });
+
+  // Drawn from the priced lines, so the card can never quote a basket the quote disagrees with.
+  // Signed here because eligibility is a fact about the basket *before* the extra one was added,
+  // which the next request can no longer show on its own.
+  let topupOffer: TopupOffer | null = null;
+  if (!topup) {
+    for (const l of quote.lines) {
+      if (l.upsell) continue;
+      const hit = variants.get(l.variantId);
+      if (!hit) continue;
+      topupOffer = buildTopupOffer(l.variantId, l.sku, l.quantity, hit.variant.price, l.lineTotal);
+      if (topupOffer) break;
+    }
+  }
+  return { ...quote, topupOffer };
 }

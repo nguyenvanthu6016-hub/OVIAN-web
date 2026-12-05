@@ -39,14 +39,31 @@ export interface ReviewSummary {
   averageText: string;
 }
 
-/** One row of the quantity offer, as the shopper reads it: take this many, pay this. */
+/** One rung of the quantity ladder, as the shopper reads it: take this many, pay this. */
 export interface BulkOffer {
   quantity: number;
+  /** What the products cost. */
   total: number;
+  /** Delivery on top at this quantity — 0 once the basket earns free delivery. */
+  shipping: number;
+  /** Products plus delivery: the figure the shopper actually hands over. */
+  payable: number;
   saving: number;
 }
 
-export function ProductPurchase({ product, locale, dict, reviews, promises = [], certificates = [] }: { product: Product; locale: Locale; dict: D; reviews?: ReviewSummary | null; promises?: string[]; certificates?: CertificateCard[] }) {
+export function ProductPurchase({
+  product, locale, dict, reviews, promises = [], certificates = [], shipFee = null, freeFromItems = null,
+}: {
+  product: Product;
+  locale: Locale;
+  dict: D;
+  reviews?: ReviewSummary | null;
+  promises?: string[];
+  certificates?: CertificateCard[];
+  /** From the same shipping rules that charge the customer, so the ladder cannot overstate. */
+  shipFee?: number | null;
+  freeFromItems?: number | null;
+}) {
   const router = useRouter();
   const [sel, setSel] = useState<Record<string, string>>(() => initialSelection(product));
   const [qty, setQty] = useState(1);
@@ -90,7 +107,17 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
   }, [product, sel]);
 
   // Read from the selected variant, so a product whose variants differ says the right thing.
-  const bulkRows: BulkOffer[] = variant ? offerTable(variant.sku, variant.price) : [];
+  /**
+   * The quantity ladder, delivery included, because a shopper comparing one against two is really
+   * comparing what they pay — and two is where delivery stops being charged.
+   */
+  const bulkRows: BulkOffer[] = variant
+    ? offerTable(variant.sku, variant.price).map((r) => {
+        const free = freeFromItems !== null && r.quantity >= freeFromItems;
+        const shipping = free ? 0 : (shipFee ?? 0);
+        return { ...r, shipping, payable: r.total + shipping };
+      })
+    : [];
   const max = variant?.inventoryQuantity ?? null;
   const available = !!variant?.available;
   const low = available && max !== null && max <= 3;
@@ -200,17 +227,36 @@ export function ProductPurchase({ product, locale, dict, reviews, promises = [],
           ))}
 
           {bulkRows.length ? (
-            <div className="mt-3 rounded-sm border border-yellow bg-surface-alt px-3 py-2 text-small" data-testid="bulk-offer">
-              <p className="font-semibold text-green">{dict.product.bulkTitle}</p>
-              <ul className="mt-1 space-y-0.5">
-                {bulkRows.map((r) => (
-                  <li key={r.quantity} className="flex flex-wrap items-baseline gap-x-2">
-                    <span>{t(dict.product.bulkRow, { count: r.quantity, total: formatPrice(r.total, locale) })}</span>
-                    <span className="text-caption text-ink-muted">{t(dict.product.bulkSaving, { amount: formatPrice(r.saving, locale) })}</span>
+            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-sm border border-line" data-testid="bulk-offer">
+              {bulkRows.map((r) => {
+                // The deepest saving on the ladder is the one the shop is steering towards.
+                const best = r.saving > 0 && r.saving === Math.max(...bulkRows.map((x) => x.saving));
+                return (
+                  <li key={r.quantity} className={cx("flex items-center gap-3 px-3 py-2.5", best && "bg-surface-alt")}>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small font-semibold">
+                        {t(dict.product.ladderRow, { count: r.quantity })}
+                        {best ? (
+                          <span className="rounded-full bg-green/12 px-2 py-0.5 text-caption font-semibold text-green">{dict.product.ladderBest}</span>
+                        ) : null}
+                      </span>
+                      <span className="block text-caption text-ink-muted">
+                        {[
+                          t(dict.product.ladderEach, { price: formatPrice(Math.round(r.total / r.quantity), locale) }),
+                          r.shipping === 0 ? dict.product.ladderFreeShip : t(dict.product.ladderShip, { fee: formatPrice(r.shipping, locale) }),
+                        ].join(" · ")}
+                      </span>
+                      {r.saving > 0 ? (
+                        <span className="block text-caption font-medium text-green">
+                          {t(dict.product.ladderSaving, { amount: formatPrice(r.saving, locale) })}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="shrink-0 text-subheading font-semibold">{formatPrice(r.payable, locale)}</span>
                   </li>
-                ))}
-              </ul>
-            </div>
+                );
+              })}
+            </ul>
           ) : null}
 
           <p className={cx("mt-5 flex items-center gap-2 text-small", available ? "text-green" : "text-danger")} aria-live="polite">

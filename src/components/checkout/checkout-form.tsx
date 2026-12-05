@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Quote } from "@/lib/checkout/pricing";
 import type { PublicOrderConfirmation } from "@/lib/checkout/place-order";
 import { provinces } from "@/lib/checkout/provinces";
 import type { StoreInfo } from "@/lib/cms/types";
@@ -17,6 +16,9 @@ import { routes } from "@/lib/routes";
 import { cartActions, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote, fetchUpsellOffer } from "@/lib/client/quote";
 import type { AcceptedUpsell, UpsellOffer } from "@/lib/checkout/upsell-offer";
+import type { AcceptedTopup, TopupOffer } from "@/lib/checkout/topup-offer";
+import type { QuoteWithOffers } from "@/lib/checkout/quote";
+import { TOPUP_AT_QUANTITY } from "@/lib/checkout/topup";
 import type { Coupon } from "@/lib/commerce/types";
 import { voucherState } from "@/lib/checkout/voucher";
 import { messengerHref, zaloHref } from "@/components/support/support";
@@ -71,10 +73,15 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     }
   });
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({});
-  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quote, setQuote] = useState<QuoteWithOffers | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [offer, setOffer] = useState<UpsellOffer | null>(null);
   const [upsellTaken, setUpsellTaken] = useState(false);
+  /**
+   * The "one more for 59.000" offer, once accepted. Held rather than recomputed: the quote stops
+   * offering it the moment the quantity goes up, so the token has to outlive the card.
+   */
+  const [topupAccepted, setTopupAccepted] = useState<AcceptedTopup | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const inFlight = useRef(false);
   // Anti-spam honeypot: hidden from people, so anything in here came from a script.
@@ -125,7 +132,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   useEffect(() => {
     if (!cart.lines.length) return;
     const ctrl = new AbortController();
-    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell }, ctrl.signal)
+    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell, topup: topupAccepted }, ctrl.signal)
       .then((r) => {
         if (r.ok) { setQuote(r.quote); setQuoteError(null); }
         else setQuoteError(r.error === "unavailable" || r.error === "network" ? dict.checkout.errorUnavailable : dict.errors.genericBody);
@@ -133,7 +140,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
       .catch(() => undefined);
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesKey, cart.couponCode, f.fulfillment, province, upsellTaken, offer?.variantId]);
+  }, [linesKey, cart.couponCode, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setF((p) => ({ ...p, [k]: v }));
@@ -211,6 +218,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
           lines: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, seenPrice: l.price })),
           couponCode: cart.couponCode,
           upsell: acceptedUpsell,
+          topup: topupAccepted,
           fulfillment: f.fulfillment,
           customer: { fullName: f.fullName, phone: f.phone, email: f.email },
           address: f.fulfillment === "delivery" ? { provinceCode: f.provinceCode, ward: f.ward, street: f.street } : null,
@@ -220,7 +228,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
           website: honeypot.current?.value || undefined,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { status?: string; order?: PublicOrderConfirmation; quote?: Quote; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { status?: string; order?: PublicOrderConfirmation; quote?: QuoteWithOffers; error?: string };
       if (res.status === 201 && data.order) return finish(data.order);
       if (res.status === 202) { setStatus({ kind: data.status === "processing" ? "processing" : "unknown" }); return; }
       if (res.status === 409 && data.quote) { setQuote(data.quote); return showError(dict.checkout.changesBody); }
@@ -431,7 +439,29 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             />
           ) : null}
 
-          {offer && !upsellLine ? (
+          {quote?.topupOffer ? (
+            <TopupCard
+              offer={quote.topupOffer}
+              locale={locale}
+              dict={dict}
+              onAdd={() => {
+                const o = quote.topupOffer!;
+                // Order matters: hold the token before the quantity changes, because the next
+                // quote will no longer offer it.
+                setTopupAccepted({ variantId: o.variantId, issuedAt: o.issuedAt, signature: o.signature });
+                cartActions.setQuantity(o.variantId, TOPUP_AT_QUANTITY + 1);
+                track("AddToCart", {
+                  value: o.unitPrice,
+                  currency: "VND",
+                  content_ids: [o.variantId],
+                  content_type: "product",
+                  num_items: 1,
+                });
+              }}
+            />
+          ) : null}
+
+          {offer && !upsellLine && !quote?.topupOffer ? (
             <UpsellCard
               offer={offer}
               locale={locale}
@@ -651,6 +681,32 @@ function VoucherCard({
           {t(dict.checkout.voucherApply, { amount: formatPrice(state.estimate, locale) })}
         </Button>
       )}
+    </section>
+  );
+}
+
+/**
+ * "Mua thêm cái thứ 4 chỉ 59.000." Shown only to a basket the server says has earned it, and
+ * drawn from the server's own figures so it cannot promise a total the quote then contradicts.
+ *
+ * The struck-through price is what a fourth would cost by simply raising the quantity, not the
+ * shelf price -- advertising a saving against a price nobody would have paid is not a saving.
+ */
+function TopupCard({ offer, locale, dict, onAdd }: { offer: TopupOffer; locale: Locale; dict: Pick<D, "checkout">; onAdd: () => void }) {
+  return (
+    <section className="rounded-sm border border-green/35 bg-surface p-4" aria-labelledby="topup-title" data-testid="topup-offer">
+      <h3 id="topup-title" className="text-caption font-semibold uppercase tracking-wide text-green">{dict.checkout.topupTitle}</h3>
+      <p className="mt-2 text-small">{dict.checkout.topupBody}</p>
+      <p className="mt-2 flex flex-wrap items-baseline gap-2">
+        <s className="text-caption text-ink-muted">{formatPrice(offer.ordinaryUnitPrice, locale)}</s>
+        <span className="text-subheading font-semibold text-green">{formatPrice(offer.unitPrice, locale)}</span>
+      </p>
+      <p className="mt-1 text-caption text-ink-muted" data-testid="topup-total">
+        {t(dict.checkout.topupTotal, { total: formatPrice(offer.lineTotal, locale) })}
+      </p>
+      <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={onAdd} data-testid="topup-add">
+        {dict.checkout.topupAdd}
+      </Button>
     </section>
   );
 }

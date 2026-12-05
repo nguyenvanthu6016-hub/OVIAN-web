@@ -25,12 +25,20 @@ export const acceptedUpsellSchema = z.object({
   signature: z.string().min(16).max(200),
 });
 
+/** The "one more for 59.000" offer the checkout accepted. Re-checked server-side like the upsell. */
+export const acceptedTopupSchema = z.object({
+  variantId: z.string().min(1).max(64),
+  issuedAt: z.number().int().positive(),
+  signature: z.string().min(16).max(200),
+});
+
 export const quoteRequestSchema = z.object({
   lines: z.array(cartLineSchema).min(1).max(50),
   couponCode: z.string().trim().max(40).optional().nullable(),
   fulfillment: z.enum(["delivery", "pickup"]),
   provinceCode: z.enum(provinceCodes).optional().nullable(),
   upsell: acceptedUpsellSchema.optional().nullable(),
+  topup: acceptedTopupSchema.optional().nullable(),
 });
 
 export const upsellRequestSchema = z.object({
@@ -52,6 +60,7 @@ export const orderRequestSchema = z
     lines: z.array(cartLineSchema).min(1).max(50),
     couponCode: z.string().trim().max(40).optional().nullable(),
     upsell: acceptedUpsellSchema.optional().nullable(),
+    topup: acceptedTopupSchema.optional().nullable(),
     fulfillment: z.enum(["delivery", "pickup"]),
     customer: z.object({
       fullName: z.string().trim().min(2).max(80),

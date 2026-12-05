@@ -254,11 +254,19 @@ describe("a quantity offer", () => {
     expect(q.total).toBe(158_000);
   });
 
-  it("keeps the 40.000 and adds the third at 89.000", () => {
+  it("keeps the 40.000 and adds the third at 71.000", () => {
     const q = price(3);
-    expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 247_000, bulkDiscount: 50_000 });
-    expect(q.bulkSavings).toBe(50_000);
-    expect(q.total).toBe(247_000);
+    expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 229_000, bulkDiscount: 68_000 });
+    expect(q.bulkSavings).toBe(68_000);
+    expect(q.total).toBe(229_000);
+  });
+
+  it("charges the ordinary 300.000 for four bought outright", () => {
+    // The cheaper fourth is a checkout offer, not a rung of the ladder: picking four on the
+    // product page is the ordinary price, which is what the owner asked for.
+    const q = price(4);
+    expect(q.lines[0]?.lineTotal).toBe(300_000);
+    expect(q.topupApplied).toBe(false);
   });
 
   it("keeps unit price x quantity - discount equal to the line total, whatever the quantity", () => {
@@ -267,6 +275,48 @@ describe("a quantity offer", () => {
       const l = price(n).lines[0]!;
       expect(l.unitPrice * l.quantity - (l.bulkDiscount ?? 0), `${n} cái`).toBe(l.lineTotal);
     }
+  });
+
+  describe("the checkout offer of one more for 59.000", () => {
+    const withTopup = (quantity: number, variantId = "d") =>
+      priceCart({
+        lines: [{ variantId: "d", quantity }], variants: withBulk,
+        coupon: null, couponCode: null,
+        fulfillment: "delivery", provinceCode: "ha-noi", shippingRules: { ...rules, promoFee: 5000, freeFromItems: 2 },
+        topup: { variantId },
+      });
+
+    it("prices four at 288.000 once it has been accepted", () => {
+      const q = withTopup(4);
+      expect(q.lines[0]).toMatchObject({ unitPrice: 99_000, lineTotal: 288_000, bulkDiscount: 108_000 });
+      expect(q.topupApplied).toBe(true);
+      expect(q.total).toBe(288_000);
+    });
+
+    it("still adds up: unit price x quantity - discount is the line total", () => {
+      const l = withTopup(4).lines[0]!;
+      expect(l.unitPrice * l.quantity - (l.bulkDiscount ?? 0)).toBe(l.lineTotal);
+    });
+
+    /**
+     * The token says which basket earned the offer, not what anything costs. Replaying it at
+     * another quantity has to fall back to the ordinary ladder rather than pricing lamps at
+     * 59.000 each.
+     */
+    it.each([[2, 158_000], [3, 229_000], [5, 371_000], [10, 726_000]])(
+      "is ignored at %i, which costs the ordinary %i",
+      (quantity, total) => {
+        const q = withTopup(quantity);
+        expect(q.lines[0]?.lineTotal).toBe(total);
+        expect(q.topupApplied).toBe(false);
+      },
+    );
+
+    it("is ignored when the token names a different line", () => {
+      const q = withTopup(4, "a");
+      expect(q.lines[0]?.lineTotal).toBe(300_000);
+      expect(q.topupApplied).toBe(false);
+    });
   });
 
   it("refuses the voucher on top, and says why", () => {

@@ -2,6 +2,7 @@ import type { Coupon, FulfillmentMethod, OrderLine, Product, Variant } from "@/l
 import { quoteShipping, type ShippingQuote, type ShippingRuleSet } from "./shipping";
 import { isUpsellEligible, upsellUnitPrice, type UpsellQuantity } from "./upsell";
 import { offerLineTotal } from "./quantity-breaks";
+import { topupLineTotal } from "./topup";
 
 export type QuoteChange =
   | { kind: "price"; variantId: string; name: string; from: number; to: number }
@@ -22,6 +23,8 @@ export interface Quote {
   upsell: { variantId: string; quantity: number } | null;
   /** Total taken off by quantity offers, across every line that earned one. */
   bulkSavings: number;
+  /** true when the checkout's "one more for 59.000" offer was accepted and honoured. */
+  topupApplied: boolean;
   /** false when the order cannot be placed as-is (empty after changes, or delivery unavailable) */
   orderable: boolean;
 }
@@ -36,12 +39,15 @@ export interface PricingInput {
   shippingRules: ShippingRuleSet;
   /** An upsell offer whose signature the caller has already verified. */
   upsell?: { variantId: string; quantity: UpsellQuantity } | null;
+  /** A "one more for 59.000" offer whose signature the caller has already verified. */
+  topup?: { variantId: string } | null;
 }
 
 /** Pure, deterministic pricing — the single source of truth for totals (server-side). */
 export function priceCart(input: PricingInput): Quote {
   const changes: QuoteChange[] = [];
   const lines: OrderLine[] = [];
+  let topupApplied = false;
   const merged = new Map<string, { quantity: number; seenPrice?: number }>();
   for (const l of input.lines) {
     const prev = merged.get(l.variantId);
@@ -67,7 +73,11 @@ export function priceCart(input: PricingInput): Quote {
     // sent by the browser. The unit price stays the shelf price; what the offer takes off is a
     // discount on the line, because the rate is marginal and does not multiply out.
     const unitPrice = variant.price;
-    const offerTotal = offerLineTotal(variant.sku, quantity, unitPrice);
+    // The accepted checkout offer prices this line ahead of the ordinary table; it is only ever
+    // cheaper, and only at the one quantity it was issued for.
+    const takenTopup = input.topup?.variantId === variantId ? topupLineTotal(variant.sku, quantity, unitPrice) : null;
+    const offerTotal = takenTopup ?? offerLineTotal(variant.sku, quantity, unitPrice);
+    if (takenTopup !== null) topupApplied = true;
     const bulkDiscount = offerTotal === null ? 0 : unitPrice * quantity - offerTotal;
     lines.push({
       variantId,
@@ -151,5 +161,5 @@ export function priceCart(input: PricingInput): Quote {
   const total = subtotal - discount + shippingFee;
   const orderable = lines.length > 0 && (shipping.status === "ok" || shipping.status === "pickup");
 
-  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, orderable };
+  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, topupApplied, orderable };
 }
