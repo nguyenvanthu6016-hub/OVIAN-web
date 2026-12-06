@@ -119,11 +119,48 @@ test("10-13: home delivery, shipping fee, COD order", async ({ page }) => {
   await expect(page.getByText("OVIAN chưa giao tới khu vực này").first()).toBeVisible();
   await expect(page.getByTestId("place-order")).toBeDisabled();
   await page.getByLabel("Tỉnh / Thành phố").selectOption("da-nang");
+  // Đổi tỉnh thì ô phường/xã trống lại: phường của tỉnh cũ không thuộc tỉnh mới, giữ lại là một
+  // địa chỉ sai được gửi đi mà không ai thấy.
+  await expect(page.getByLabel("Phường / Xã")).toHaveValue("");
+  await page.getByLabel("Phường / Xã").fill("Phường Hải Châu");
   await expect(page.getByTestId("shipping")).toHaveText(/45\.000/);
   await placeOrder(page);
   await expectOrderConfirmed(page);
   await expect(page.getByText("Đây là đơn hàng mô phỏng")).toBeVisible();
   await expect(page.locator("main").getByText("Tiền mặt khi nhận hàng (COD)")).toBeVisible();
+});
+
+test("ward list: drops down per province, filters unaccented, and still takes what is typed", async ({ page }) => {
+  await addToCart(page, "coc-su-trang-350ml");
+  await page.goto("/vi/checkout");
+  const ward = page.getByLabel("Phường / Xã");
+  // Giới hạn trong danh sách xổ của ô phường: thẻ <select> chọn tỉnh cũng có role "option".
+  const list = page.getByRole("listbox");
+
+  // Chưa chọn tỉnh thì chưa có gì để xổ.
+  await ward.click();
+  await expect(list).toHaveCount(0);
+
+  // Chọn tỉnh xong, bấm vào ô là ra phường/xã của đúng tỉnh đó.
+  await page.getByLabel("Tỉnh / Thành phố").selectOption("ho-chi-minh");
+  await ward.click();
+  await expect(list.getByRole("option", { name: "Phường Bến Thành" })).toBeVisible();
+  // Của tỉnh khác thì không được lẫn vào đây.
+  await expect(list.getByRole("option", { name: "Phường Hải Châu" })).toHaveCount(0);
+
+  // Gõ không dấu vẫn ra đúng — không ai bắt khách bật bộ gõ tiếng Việt lúc thanh toán.
+  await ward.fill("ben thanh");
+  await expect(list.getByRole("option", { name: "Phường Bến Thành" })).toBeVisible();
+  await list.getByRole("option", { name: "Phường Bến Thành" }).click();
+  await expect(ward).toHaveValue("Phường Bến Thành");
+
+  // Không tìm thấy phường của mình thì khách tự ghi, và đơn vẫn đi được.
+  await ward.fill("Phường Tôi Tự Ghi");
+  await expect(page.getByText("OVIAN vẫn nhận đúng tên bạn ghi")).toBeVisible();
+  await page.getByLabel("Số nhà, tên đường").fill("12 Đường Mẫu");
+  await fillContact(page);
+  await placeOrder(page);
+  await expectOrderConfirmed(page);
 });
 
 test("checkout upsell: the offer is priced and shipped by the server, not the browser", async ({ page }) => {

@@ -21,6 +21,7 @@ import type { QuoteWithOffers } from "@/lib/checkout/quote";
 import { TOPUP_AT_QUANTITY } from "@/lib/checkout/topup";
 import type { Coupon } from "@/lib/commerce/types";
 import { voucherState } from "@/lib/checkout/voucher";
+import { WardField } from "@/components/checkout/ward-field";
 import { messengerHref, zaloHref } from "@/components/support/support";
 import { useHydrated } from "@/lib/client/use-hydrated";
 import { track, trackOnce } from "@/lib/analytics/pixel";
@@ -46,8 +47,8 @@ function getCheckoutId(): string {
 }
 
 const DRAFT_KEY = "ovian.checkoutDraft";
-interface Draft { fullName: string; phone: string; email: string; fulfillment: "delivery" | "pickup"; provinceCode: string; ward: string; street: string; note: string }
-const emptyDraft: Draft = { fullName: "", phone: "", email: "", fulfillment: "delivery", provinceCode: "", ward: "", street: "", note: "" };
+interface Draft { fullName: string; phone: string; fulfillment: "delivery" | "pickup"; provinceCode: string; ward: string; street: string; note: string }
+const emptyDraft: Draft = { fullName: "", phone: "", fulfillment: "delivery", provinceCode: "", ward: "", street: "", note: "" };
 
 type Status =
   | { kind: "idle" }
@@ -158,7 +159,6 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     req("fullName", dict.checkout.fullName);
     const phone = f.phone.replace(/[\s.-]/g, "").replace(/^\+?84/, "0");
     if (!/^0\d{9}$/.test(phone)) e.phone = dict.checkout.fieldPhone;
-    if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = dict.checkout.fieldEmail;
     if (f.fulfillment === "delivery") {
       if (!f.provinceCode) e.provinceCode = t(dict.checkout.fieldRequired, { field: dict.checkout.province.toLowerCase() });
       req("ward", dict.checkout.ward);
@@ -220,7 +220,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
           upsell: acceptedUpsell,
           topup: topupAccepted,
           fulfillment: f.fulfillment,
-          customer: { fullName: f.fullName, phone: f.phone, email: f.email },
+          customer: { fullName: f.fullName, phone: f.phone },
           address: f.fulfillment === "delivery" ? { provinceCode: f.provinceCode, ward: f.ward, street: f.street } : null,
           note: f.note || undefined,
           confirmedTotal: quote.total,
@@ -285,17 +285,14 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
         <fieldset className={step} disabled={locked}>
           <legend className="sr-only">{dict.checkout.stepContact}</legend>
           <h2 className={stepTitle} aria-hidden="true"><span className={num}>1</span>{dict.checkout.stepContact}</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="md:col-span-2">
+          <div className="grid gap-4">
+            <div>
               <Field id="co-fullName" label={dict.checkout.fullName} error={errors.fullName}>
                 <input id="co-fullName" className={inputClass} autoComplete="name" value={f.fullName} onChange={(e) => set("fullName", e.target.value)} aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "co-fullName-error" : undefined} required maxLength={80} />
               </Field>
             </div>
             <Field id="co-phone" label={dict.checkout.phone} hint={dict.checkout.phoneHint} error={errors.phone}>
               <input id="co-phone" className={inputClass} type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "co-phone-error" : "co-phone-hint"} required maxLength={15} />
-            </Field>
-            <Field id="co-email" label={dict.checkout.email} optionalLabel={dict.common.optional} error={errors.email}>
-              <input id="co-email" className={inputClass} type="email" autoComplete="email" value={f.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!errors.email} aria-describedby={errors.email ? "co-email-error" : undefined} maxLength={120} />
             </Field>
           </div>
         </fieldset>
@@ -330,14 +327,22 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Field id="co-provinceCode" label={dict.checkout.province} error={errors.provinceCode}>
-                  <select id="co-provinceCode" className={inputClass} value={f.provinceCode} onChange={(e) => set("provinceCode", e.target.value)} aria-invalid={!!errors.provinceCode} autoComplete="address-level1">
+                  <select id="co-provinceCode" className={inputClass} value={f.provinceCode} onChange={(e) => setF((d) => ({ ...d, provinceCode: e.target.value, ward: "" }))} aria-invalid={!!errors.provinceCode} autoComplete="address-level1">
                     <option value="">{dict.checkout.provincePlaceholder}</option>
                     {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                   </select>
                 </Field>
               </div>
               <Field id="co-ward" label={dict.checkout.ward} error={errors.ward}>
-                <input id="co-ward" className={inputClass} value={f.ward} onChange={(e) => set("ward", e.target.value)} aria-invalid={!!errors.ward} autoComplete="address-level3" maxLength={80} />
+                <WardField
+                  id="co-ward"
+                  provinceCode={f.provinceCode}
+                  value={f.ward}
+                  onChange={(v) => set("ward", v)}
+                  error={errors.ward}
+                  placeholder={{ noProvince: dict.checkout.wardPlaceholderNoProvince, ready: dict.checkout.wardPlaceholder }}
+                  emptyHint={dict.checkout.wardUnlisted}
+                />
               </Field>
               <Field id="co-street" label={dict.checkout.street} error={errors.street}>
                 <input id="co-street" className={inputClass} value={f.street} onChange={(e) => set("street", e.target.value)} aria-invalid={!!errors.street} autoComplete="address-line1" maxLength={160} />
