@@ -224,13 +224,13 @@ function findRow_(sheet, colIndex, value) {
  * đầu +84, có dấu cách hoặc dấu chấm, mà khách thì gõ 0 ở đầu.
  */
 function listByPhone_(phone, limit) {
-  const want = last9_(phone);
+  const want = digits_(phone);
   if (want.length < 9) return [];
   const values = getSheet_().getDataRange().getValues();
   const out = [];
   // Từ dưới lên: dòng cuối là đơn mới nhất.
   for (let i = values.length - 1; i >= 1 && out.length < limit; i--) {
-    if (last9_(values[i][COL['Số điện thoại']]) !== want) continue;
+    if (digits_(values[i][COL['Số điện thoại']]) !== want) continue;
     let d;
     try {
       d = JSON.parse(values[i][COL['Dữ liệu (không sửa)']]);
@@ -247,10 +247,6 @@ function listByPhone_(phone, limit) {
   return out;
 }
 
-/** 9 số cuối, bỏ mọi ký tự không phải chữ số. '+84 918 220 202' và '0918220202' ra như nhau. */
-function last9_(v) {
-  return String(v == null ? '' : v).replace(/\D/g, '').slice(-9);
-}
 
 /** Trang tính "Chặn": thêm số điện thoại vào cột A để website từ chối đơn từ số đó. */
 function setupBlocklist_(ss) {
@@ -447,9 +443,20 @@ function taoTrangChan() {
 function capNhatDonViVanChuyen() {
   const sheet = getSheet_();
   const rows = sheet.getLastRow() - 1;
-  if (rows < 1) return;
+  if (rows < 1) {
+    console.log('Chưa có đơn nào, không cần cập nhật.');
+    return;
+  }
   sheet.getRange(2, COL['Đơn vị vận chuyển'] + 1, rows, 1).setDataValidation(carrierRule_());
-  SpreadsheetApp.getActive().toast('Đã cập nhật danh sách đơn vị vận chuyển cho ' + rows + ' đơn.', 'OVIAN', 5);
+  const done = 'Đã cập nhật danh sách đơn vị vận chuyển cho ' + rows + ' đơn.';
+  console.log(done);
+  // Thông báo trên màn hình là phụ: chạy từ trình soạn thảo thì có thể không có Sheet đang mở,
+  // và một lỗi ở đây không được phép làm hỏng việc vừa làm xong.
+  try {
+    spreadsheet_().toast(done, 'OVIAN', 5);
+  } catch (err) {
+    // Không sao: xem kết quả ở Nhật ký thực thi.
+  }
 }
 
 /** Chạy một lần sau khi dán mã: tạo trang tính "Đơn hàng", tiêu đề, màu, ghi chú, định dạng. */
