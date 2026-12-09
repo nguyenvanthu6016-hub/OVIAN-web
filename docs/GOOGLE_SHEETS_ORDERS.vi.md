@@ -67,6 +67,10 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 
 ## Cập nhật mã script (khi Sheet đang chạy thật)
 
+> Bản `2026-12-09` thêm lệnh `list` — trang **Tra cứu đơn hàng** dùng nó để tìm đơn theo số
+> điện thoại. Chưa cập nhật thì trang đó báo "tạm thời chưa dùng được"; mọi thứ khác, kể cả
+> việc nhận đơn mới, vẫn chạy bình thường.
+
 > **Quan trọng nhất:** phải **cập nhật bản triển khai đang có**, không được bấm "Tùy chọn
 > triển khai mới". Tạo bản mới sẽ sinh ra một URL `/exec` khác, website vẫn trỏ vào URL cũ,
 > và **đơn hàng sẽ lặng lẽ không vào Sheet nữa** trong khi quảng cáo vẫn chạy.
@@ -83,7 +87,7 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 5. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
 
    ```
-   {"ok":true,"service":"ovian-orders","version":"2026-12-02","blocklist":true}
+   {"ok":true,"service":"ovian-orders","version":"2026-12-09","blocklist":true}
    ```
 
    - `version` đúng ngày của bản mã mới → đã triển khai đúng bản.
