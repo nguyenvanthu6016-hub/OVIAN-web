@@ -33,7 +33,7 @@ const STATUS_LABELS = {
 };
 
 /** Carriers offered in the "Đơn vị vận chuyển" list; staff may still type another name. */
-const CARRIERS = ['GHN', 'GHTK', 'Viettel Post', 'J&T Express', 'Ninja Van', 'VNPost', 'Ahamove', 'Grab/Be', 'Tự giao', 'Khác'];
+const CARRIERS = ['SPX', 'GHN', 'GHTK', 'Viettel Post', 'J&T Express', 'Ninja Van', 'VNPost', 'Ahamove', 'Grab/Be', 'Tự giao', 'Khác'];
 
 const HEADERS = [
   // Order
@@ -433,6 +433,23 @@ const HEADER_NOTES = {
  */
 function taoTrangChan() {
   setupBlocklist_(spreadsheet_());
+}
+
+/**
+ * Chạy sau khi sửa danh sách CARRIERS: gắn lại ô chọn "Đơn vị vận chuyển" cho MỌI đơn đã có.
+ *
+ * Cần hàm này vì ô chọn được gắn cho từng dòng lúc đơn được ghi vào, nên thêm một đơn vị vận
+ * chuyển mới chỉ ăn cho đơn mới; các đơn cũ vẫn giữ danh sách của ngày chúng được tạo.
+ *
+ * Không đụng tới giá trị đang có trong ô: đơn nào đã ghi "GHN" thì vẫn là "GHN". Chạy lại
+ * nhiều lần cũng không sao.
+ */
+function capNhatDonViVanChuyen() {
+  const sheet = getSheet_();
+  const rows = sheet.getLastRow() - 1;
+  if (rows < 1) return;
+  sheet.getRange(2, COL['Đơn vị vận chuyển'] + 1, rows, 1).setDataValidation(carrierRule_());
+  SpreadsheetApp.getActive().toast('Đã cập nhật danh sách đơn vị vận chuyển cho ' + rows + ' đơn.', 'OVIAN', 5);
 }
 
 /** Chạy một lần sau khi dán mã: tạo trang tính "Đơn hàng", tiêu đề, màu, ghi chú, định dạng. */

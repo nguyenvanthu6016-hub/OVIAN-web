@@ -37,7 +37,7 @@ Hàm `setup` tạo sẵn tiêu đề, màu, ghi chú, định dạng ngày/tiề
 | 2 | Mã đơn (`OV00001`, tăng dần) | Website | Có |
 | 3 | **Trạng thái**: Mới / Đã xác nhận / Đang giao / Sẵn sàng nhận / Hoàn tất / Đã huỷ | Anh/chị chọn | **Có** |
 | 4 | **Đã thu tiền** (ô tích) | Anh/chị | Có (Đã/Chưa thanh toán) |
-| 5 | **Đơn vị vận chuyển**: chọn GHN, GHTK, Viettel Post, J&T Express, Ninja Van, VNPost, Ahamove, Grab/Be, Tự giao, Khác, hoặc gõ tên khác | Anh/chị | **Có** |
+| 5 | **Đơn vị vận chuyển**: chọn SPX, GHN, GHTK, Viettel Post, J&T Express, Ninja Van, VNPost, Ahamove, Grab/Be, Tự giao, Khác, hoặc gõ tên khác | Anh/chị | **Có** |
 | 6 | **Mã vận đơn** | Anh/chị | **Có** |
 | 7 | Ngày giao (ngày gửi cho bên vận chuyển) | Anh/chị | Không |
 | 8 | Ngày khách nhận | Anh/chị | Không |
@@ -67,9 +67,11 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 
 ## Cập nhật mã script (khi Sheet đang chạy thật)
 
-> Bản `2026-12-09` thêm lệnh `list` — trang **Tra cứu đơn hàng** dùng nó để tìm đơn theo số
-> điện thoại. Chưa cập nhật thì trang đó báo "tạm thời chưa dùng được"; mọi thứ khác, kể cả
-> việc nhận đơn mới, vẫn chạy bình thường.
+> Bản `2026-12-09` có hai thay đổi:
+> - thêm lệnh `list` — trang **Tra cứu đơn hàng** dùng nó để tìm đơn theo số điện thoại. Chưa
+>   cập nhật thì trang đó báo "tạm thời chưa dùng được"; mọi thứ khác, kể cả việc nhận đơn mới,
+>   vẫn chạy bình thường;
+> - thêm **SPX** vào ô chọn "Đơn vị vận chuyển" (xem bước 4 bên dưới).
 
 > **Quan trọng nhất:** phải **cập nhật bản triển khai đang có**, không được bấm "Tùy chọn
 > triển khai mới". Tạo bản mới sẽ sinh ra một URL `/exec` khác, website vẫn trỏ vào URL cũ,
@@ -82,9 +84,15 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
    sách rồi bấm **Chạy**. Lần đầu Google sẽ hỏi cấp quyền — chọn tài khoản, bấm **Nâng cao →
    Đi tới (không an toàn)** → **Cho phép**. Đây là script của chính anh/chị nên an toàn.
    Quay lại Sheet sẽ thấy trang tính **"Chặn"** mới.
-4. **Triển khai → Quản lý các bản triển khai** → bấm biểu tượng **bút chì** (Chỉnh sửa) →
+4. Cập nhật ô chọn **"Đơn vị vận chuyển"** cho các đơn **đã có**: chọn hàm
+   **`capNhatDonViVanChuyen`** rồi bấm **Chạy**. Cần bước này vì ô chọn được gắn cho từng dòng
+   lúc đơn được ghi vào, nên một đơn vị vận chuyển mới (lần này là **SPX**) chỉ tự có ở đơn mới;
+   đơn cũ vẫn giữ danh sách của ngày chúng được tạo. Hàm không đổi giá trị đang có trong ô, chỉ
+   đổi danh sách để chọn. Bỏ qua bước này cũng không sao — đơn mới vẫn có SPX, chỉ là đơn cũ thì
+   phải gõ tay.
+5. **Triển khai → Quản lý các bản triển khai** → bấm biểu tượng **bút chì** (Chỉnh sửa) →
    mục **Phiên bản** chọn **Phiên bản mới** → **Triển khai**.
-5. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
+6. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
 
    ```
    {"ok":true,"service":"ovian-orders","version":"2026-12-09","blocklist":true}
@@ -96,7 +104,7 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
    - Nếu không thấy `version` → vẫn đang chạy mã cũ, bản triển khai chưa được cập nhật.
    Nếu thấy trang đăng nhập Google thì mục "Người có quyền truy cập" đã bị đổi — sửa lại thành
    **Bất kỳ ai** trong cùng màn hình Quản lý các bản triển khai.
-6. **Đặt thử một đơn thật** trên website, xem nó có vào Sheet không, rồi xoá dòng đó đi.
+7. **Đặt thử một đơn thật** trên website, xem nó có vào Sheet không, rồi xoá dòng đó đi.
 
 ### Sau khi cập nhật, Sheet có thêm gì
 
