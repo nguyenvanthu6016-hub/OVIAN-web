@@ -49,9 +49,23 @@ async function fillContact(page: Page, phone = "0912345678") {
   await page.getByLabel("Số điện thoại").fill(phone);
 }
 
+const PROVINCE_NAMES: Record<string, string> = {
+  "ha-noi": "Hà Nội",
+  "da-nang": "Đà Nẵng",
+  "ca-mau": "Cà Mau",
+  "ho-chi-minh": "TP. Hồ Chí Minh",
+};
+
+/** Ô tỉnh là combobox gõ được, không phải <select>: gõ tên rồi chọn trong danh sách xổ ra. */
+async function setProvince(page: Page, code: string) {
+  const name = PROVINCE_NAMES[code]!;
+  await page.getByLabel("Tỉnh / Thành phố").fill(name);
+  await page.getByRole("listbox").getByRole("option", { name, exact: true }).click();
+}
+
 /** Home delivery is the only method (store pickup is switched off). Sample fee: Hà Nội 25.000 ₫. */
 async function fillDelivery(page: Page, province = "ha-noi") {
-  await page.getByLabel("Tỉnh / Thành phố").selectOption(province);
+  await setProvince(page, province);
   await page.getByLabel("Phường / Xã").fill("Phường Mẫu");
   await page.getByLabel("Số nhà, tên đường").fill("12 Đường Mẫu");
 }
@@ -115,10 +129,10 @@ test("10-13: home delivery, shipping fee, COD order", async ({ page }) => {
   await fillDelivery(page, "ha-noi");
   await expect(page.getByTestId("shipping")).toHaveText(/25\.000/);
   await expect(page.getByTestId("payment-method")).toHaveText("Tiền mặt khi nhận hàng (COD)");
-  await page.getByLabel("Tỉnh / Thành phố").selectOption("ca-mau");
+  await setProvince(page, "ca-mau");
   await expect(page.getByText("OVIAN chưa giao tới khu vực này").first()).toBeVisible();
   await expect(page.getByTestId("place-order")).toBeDisabled();
-  await page.getByLabel("Tỉnh / Thành phố").selectOption("da-nang");
+  await setProvince(page, "da-nang");
   // Đổi tỉnh thì ô phường/xã trống lại: phường của tỉnh cũ không thuộc tỉnh mới, giữ lại là một
   // địa chỉ sai được gửi đi mà không ai thấy.
   await expect(page.getByLabel("Phường / Xã")).toHaveValue("");
@@ -142,7 +156,7 @@ test("ward list: drops down per province, filters unaccented, and still takes wh
   await expect(list).toHaveCount(0);
 
   // Chọn tỉnh xong, bấm vào ô là ra phường/xã của đúng tỉnh đó.
-  await page.getByLabel("Tỉnh / Thành phố").selectOption("ho-chi-minh");
+  await setProvince(page, "ho-chi-minh");
   await ward.click();
   await expect(list.getByRole("option", { name: "Phường Bến Thành" })).toBeVisible();
   // Của tỉnh khác thì không được lẫn vào đây.
@@ -408,25 +422,72 @@ test("23-24: guest tracking needs the right phone", async ({ page }) => {
   const ref = (await page.getByTestId("order-ref").textContent())!.trim();
 
   await page.goto("/vi/track");
-  await page.getByLabel("Mã đơn hàng").fill(ref);
+  // Số chưa từng đặt đơn: không được xổ ra đơn của ai cả.
   await page.getByLabel("Số điện thoại").fill("0900000000");
   await page.getByRole("button", { name: "Tra cứu" }).click();
-  await expect(page.getByText("Không tìm thấy đơn hàng khớp")).toBeVisible();
+  await expect(page.getByText("Không tìm thấy đơn hàng nào")).toBeVisible();
+  await expect(page.getByTestId("tracked-order-row")).toHaveCount(0);
 
+  // Đúng số: xổ ra đơn vừa đặt, bấm vào mới ra chi tiết.
   await page.getByLabel("Số điện thoại").fill("0987654321");
   await page.getByRole("button", { name: "Tra cứu" }).click();
+  const row = page.getByTestId("tracked-order-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(ref);
+  await expect(page.getByTestId("tracked-order")).toHaveCount(0); // chưa bấm thì chưa có chi tiết
+  await row.click();
   await expect(page.getByTestId("tracked-status")).toHaveText("Chờ xác nhận");
+  // Tên khách không bao giờ rời máy chủ, kể cả ở màn chi tiết.
   await expect(page.getByTestId("tracked-order")).not.toContainText("Nguyễn Thử Nghiệm");
 
+  // Biết mã đơn nhưng sai số điện thoại thì vẫn không mở được chi tiết.
   const api = await page.request.post("/api/orders/track", { data: { orderRef: ref, phone: "0911111111" } });
   expect(api.status()).toBe(404);
   await expect(page.getByTestId("tracked-shipment")).toHaveCount(0); // no carrier yet
 });
 
+test("tracking by phone lists every order of that number, newest first", async ({ page }) => {
+  const phone = "0987654321";
+  const refs: string[] = [];
+  for (const handle of ["coc-su-trang-350ml", "coc-su-trang-350ml"]) {
+    await addToCart(page, handle);
+    await page.goto("/vi/checkout");
+    await fillContact(page, phone);
+    await fillDelivery(page);
+    await placeOrder(page);
+    await expectOrderConfirmed(page);
+    refs.push((await page.getByTestId("order-ref").textContent())!.trim());
+  }
+
+  await page.goto("/vi/track");
+  await page.getByLabel("Số điện thoại").fill(phone);
+  await page.getByRole("button", { name: "Tra cứu" }).click();
+  const rows = page.getByTestId("tracked-order-row");
+  await expect(rows).toHaveCount(2);
+  // Đơn mới nhất lên đầu: khách vào đây gần như luôn để xem đơn vừa đặt.
+  await expect(rows.first()).toContainText(refs[1]!);
+  await expect(rows.last()).toContainText(refs[0]!);
+
+  // Mở một đơn rồi quay lại danh sách để xem đơn kia.
+  await rows.first().click();
+  await expect(page.getByTestId("tracked-order")).toContainText(refs[1]!);
+  await page.getByTestId("tracked-back").click();
+  await expect(rows).toHaveCount(2);
+  await rows.last().click();
+  await expect(page.getByTestId("tracked-order")).toContainText(refs[0]!);
+});
+
 test("tracking shows carrier and tracking number once staff fill them in", async ({ page }) => {
   // The Google Sheet backend returns these fields; here the API reply is stubbed to test the page.
-  await page.route("**/api/orders/track", (route) =>
-    route.fulfill({
+  await page.route("**/api/orders/track", (route) => {
+    // Một đường, hai chế độ: không có orderRef là xin danh sách, có là xin chi tiết.
+    const asked = JSON.parse(route.request().postData() ?? "{}") as { orderRef?: string };
+    if (!asked.orderRef) {
+      return route.fulfill({
+        json: { orders: [{ ref: "OV00012", createdAt: "2026-11-12T03:00:00.000Z", status: "shipping", total: 154000, itemCount: 1, simulated: false }] },
+      });
+    }
+    return route.fulfill({
       json: {
         order: {
           ref: "OV00012", createdAt: "2026-11-12T03:00:00.000Z", status: "shipping", financialStatus: "pending",
@@ -435,12 +496,12 @@ test("tracking shows carrier and tracking number once staff fill them in", async
           simulated: false, shipment: { carrier: "GHN", trackingNumber: "GHN123456VN" },
         },
       },
-    }),
-  );
+    });
+  });
   await page.goto("/vi/track");
-  await page.getByLabel("Mã đơn hàng").fill("OV00012");
   await page.getByLabel("Số điện thoại").fill("0912345678");
   await page.getByRole("button", { name: "Tra cứu" }).click();
+  await page.getByTestId("tracked-order-row").click();
   await expect(page.getByTestId("tracked-status")).toHaveText("Đang giao");
   const shipment = page.getByTestId("tracked-shipment");
   await expect(shipment).toContainText("GHN");

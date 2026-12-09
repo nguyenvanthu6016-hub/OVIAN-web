@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  type OrderSummary,
   CommerceUnavailableError,
   OrderOutcomeUnknownError,
   type CreateOrderInput,
@@ -69,7 +70,10 @@ export interface SheetOrder {
   trackingNumber?: string | null;
 }
 
-type ScriptResponse = { ok: true; order: SheetOrder | null; duplicate?: boolean } | { ok: false; error: string };
+type ScriptResponse =
+  | { ok: true; order: SheetOrder | null; duplicate?: boolean }
+  | { ok: true; orders: OrderSummary[] }
+  | { ok: false; error: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -107,7 +111,7 @@ async function read(action: string, payload: unknown): Promise<SheetOrder | null
     try {
       const r = await call(cfg, action, payload, 15_000);
       if (!r.ok) throw new CommerceUnavailableError("Google Sheet rejected the request", r.error);
-      return r.order;
+      return "order" in r ? r.order : null;
     } catch (e) {
       if (e instanceof CommerceUnavailableError) throw e;
       last = e instanceof Error ? e.message : "network";
@@ -190,8 +194,10 @@ export const sheetsOrders = {
     // "server-error" is raised by the script after it may already have written the row.
     if (!r.ok && r.error === "server-error") throw new OrderOutcomeUnknownError("Google Sheet script error during create");
     if (!r.ok) throw new CommerceUnavailableError("Google Sheet rejected the order", r.error);
-    if (!r.order) throw new OrderOutcomeUnknownError("Google Sheet returned no order");
-    return toOrder(r.order);
+    // 'create' luôn trả về một đơn; dạng danh sách chỉ thuộc về action 'list'.
+    const created = "order" in r ? r.order : null;
+    if (!created) throw new OrderOutcomeUnknownError("Google Sheet returned no order");
+    return toOrder(created);
   },
   async findOrderByCheckoutId(checkoutId: string): Promise<Order | null> {
     const o = await read("find", { checkoutId });
@@ -200,5 +206,16 @@ export const sheetsOrders = {
   async getOrder(ref: string): Promise<Order | null> {
     const o = await read("get", { ref: ref.trim().toUpperCase() });
     return o ? toOrder(o) : null;
+  },
+  /**
+   * Cần action 'list' trong Apps Script (có từ bản 2026-12-09). Một bản cũ hơn trả về
+   * 'unknown-action', và lúc đó trang tra cứu báo tạm thời không dùng được chứ không im lặng
+   * nói "không tìm thấy đơn nào" — nói sai với khách đang có đơn thật là tệ hơn.
+   */
+  async listOrdersByPhone(phone: string, limit: number): Promise<OrderSummary[]> {
+    const cfg = readSheetsConfig();
+    const r = await call(cfg, "list", { phone, limit }, 15_000);
+    if (!r.ok) throw new CommerceUnavailableError("Google Sheet rejected the request", r.error);
+    return "orders" in r ? r.orders : [];
   },
 };

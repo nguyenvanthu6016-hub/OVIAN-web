@@ -16,7 +16,7 @@
  * Bumped whenever this file changes. doGet reports it, so whoever maintains the website can
  * confirm from outside which version is actually deployed instead of both sides guessing.
  */
-const SCRIPT_VERSION = '2026-12-02';
+const SCRIPT_VERSION = '2026-12-09';
 
 const SHEET_NAME = 'Đơn hàng';
 /** Trang tính danh sách chặn: cột A số điện thoại, cột B lý do. */
@@ -81,6 +81,7 @@ function doPost(e) {
     if (req.action === 'create') return json_(createOrder_(p));
     if (req.action === 'find') return json_({ ok: true, order: findOrder_(COL['Mã phiên (không sửa)'], String(p.checkoutId || '')) });
     if (req.action === 'get') return json_({ ok: true, order: findOrder_(COL['Mã đơn'], String(p.ref || '').toUpperCase()) });
+    if (req.action === 'list') return json_({ ok: true, orders: listByPhone_(String(p.phone || ''), Number(p.limit) || 20) });
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
     console.error(err);
@@ -210,6 +211,45 @@ function findRow_(sheet, colIndex, value) {
     if (String(values[i][colIndex]) === value) return values[i];
   }
   return null;
+}
+
+/**
+ * Các đơn của một số điện thoại, mới nhất trước — cho trang "Tra cứu đơn hàng".
+ *
+ * Chỉ trả về phần tóm tắt (mã đơn, ngày, trạng thái, tổng tiền, số món). Tên, địa chỉ và danh
+ * sách sản phẩm KHÔNG rời khỏi trang tính ở đây: muốn xem chi tiết một đơn thì website phải gọi
+ * tiếp 'get' kèm đúng mã đơn. Một lần gọi nhầm số vì thế không lộ được địa chỉ của ai.
+ *
+ * So khớp theo 9 số cuối, giống chỗ tra cứu của website: số lưu trong trang tính có thể mang
+ * đầu +84, có dấu cách hoặc dấu chấm, mà khách thì gõ 0 ở đầu.
+ */
+function listByPhone_(phone, limit) {
+  const want = last9_(phone);
+  if (want.length < 9) return [];
+  const values = getSheet_().getDataRange().getValues();
+  const out = [];
+  // Từ dưới lên: dòng cuối là đơn mới nhất.
+  for (let i = values.length - 1; i >= 1 && out.length < limit; i--) {
+    if (last9_(values[i][COL['Số điện thoại']]) !== want) continue;
+    let d;
+    try {
+      d = JSON.parse(values[i][COL['Dữ liệu (không sửa)']]);
+    } catch (err) {
+      continue; // Dòng hỏng thì bỏ qua, không làm sập cả danh sách.
+    }
+    const label = String(values[i][COL['Trạng thái']] || '').trim();
+    let status = 'pending';
+    Object.keys(STATUS_LABELS).forEach((k) => { if (STATUS_LABELS[k] === label) status = k; });
+    let items = 0;
+    (d.lines || []).forEach((l) => { items += Number(l.quantity) || 0; });
+    out.push({ ref: d.ref, createdAt: d.createdAt, status: status, total: d.total, itemCount: items, simulated: !!d.simulated });
+  }
+  return out;
+}
+
+/** 9 số cuối, bỏ mọi ký tự không phải chữ số. '+84 918 220 202' và '0918220202' ra như nhau. */
+function last9_(v) {
+  return String(v == null ? '' : v).replace(/\D/g, '').slice(-9);
 }
 
 /** Trang tính "Chặn": thêm số điện thoại vào cột A để website từ chối đơn từ số đó. */

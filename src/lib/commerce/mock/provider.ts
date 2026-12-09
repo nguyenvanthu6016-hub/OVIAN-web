@@ -137,6 +137,9 @@ function newRef(): string {
   return `OV${randomInt(100000, 999999)}`;
 }
 
+/** 9 số cuối: số lưu có thể mang đầu +84 còn khách thì gõ 0. */
+const last9 = (p: string) => p.replace(/\D/g, "").slice(-9);
+
 export const mockProvider: CommerceProvider = {
   mode: "mock",
   async listCategories(locale) {
@@ -230,5 +233,24 @@ export const mockProvider: CommerceProvider = {
   async getOrder(ref) {
     await gate();
     return mockState().orders.get(ref.trim().toUpperCase()) ?? null;
+  },
+  async listOrdersByPhone(phone, limit) {
+    await gate();
+    const want = last9(phone);
+    if (want.length < 9) return [];
+    // Map giữ theo thứ tự thêm vào, nên đảo lại là mới nhất trước — giống Apps Script quét
+    // trang tính từ dưới lên.
+    return [...mockState().orders.values()]
+      .filter((o) => last9(o.customerPhone) === want)
+      .reverse()
+      .slice(0, limit)
+      .map((o) => ({
+        ref: o.ref,
+        createdAt: o.createdAt,
+        status: o.status,
+        total: o.total,
+        itemCount: o.lines.reduce((n, l) => n + l.quantity, 0),
+        simulated: o.simulated,
+      }));
   },
 };

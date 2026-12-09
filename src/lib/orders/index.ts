@@ -1,6 +1,6 @@
 import "server-only";
 import { commerceMode, getCommerce } from "@/lib/commerce";
-import type { CreateOrderInput, Order } from "@/lib/commerce/types";
+import type { CreateOrderInput, Order, OrderSummary } from "@/lib/commerce/types";
 import { sheetsConfigured, sheetsOrders } from "./sheets";
 
 /**
@@ -17,6 +17,14 @@ export interface OrderBackend {
   createOrder(input: CreateOrderInput): Promise<Order>;
   findOrderByCheckoutId(checkoutId: string): Promise<Order | null>;
   getOrder(ref: string): Promise<Order | null>;
+  /**
+   * Các đơn của một số điện thoại, mới nhất trước — cho trang tra cứu.
+   *
+   * `null` nghĩa là nguồn đơn này không tra theo số điện thoại được, khác hẳn với `[]` nghĩa là
+   * số này chưa đặt đơn nào. Trang tra cứu cần phân biệt hai chuyện đó: một bên là nói với khách
+   * "tạm thời chưa tra được", một bên là "chưa có đơn nào".
+   */
+  listOrdersByPhone(phone: string, limit: number): Promise<OrderSummary[] | null>;
 }
 
 export function orderBackendName(): OrderBackendName {
@@ -47,5 +55,8 @@ export function getOrderBackend(): OrderBackend {
     createOrder: (i) => c.createOrder(i),
     findOrderByCheckoutId: (id) => c.findOrderByCheckoutId(id),
     getOrder: (ref) => c.getOrder(ref),
+    // Sapo chưa tra theo số điện thoại được: trả null để trang tra cứu nói đúng là "chưa dùng
+    // được", thay vì nói với khách rằng họ không có đơn nào.
+    listOrdersByPhone: (phone, limit) => c.listOrdersByPhone?.(phone, limit) ?? Promise.resolve(null),
   };
 }

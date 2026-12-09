@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { PublicOrderConfirmation } from "@/lib/checkout/place-order";
-import { provinces } from "@/lib/checkout/provinces";
 import type { StoreInfo } from "@/lib/cms/types";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -21,6 +20,7 @@ import type { QuoteWithOffers } from "@/lib/checkout/quote";
 import { TOPUP_AT_QUANTITY } from "@/lib/checkout/topup";
 import type { Coupon } from "@/lib/commerce/types";
 import { voucherState } from "@/lib/checkout/voucher";
+import { ProvinceField } from "@/components/checkout/province-field";
 import { WardField } from "@/components/checkout/ward-field";
 import { messengerHref, zaloHref } from "@/components/support/support";
 import { useHydrated } from "@/lib/client/use-hydrated";
@@ -327,10 +327,15 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Field id="co-provinceCode" label={dict.checkout.province} error={errors.provinceCode}>
-                  <select id="co-provinceCode" className={inputClass} value={f.provinceCode} onChange={(e) => setF((d) => ({ ...d, provinceCode: e.target.value, ward: "" }))} aria-invalid={!!errors.provinceCode} autoComplete="address-level1">
-                    <option value="">{dict.checkout.provincePlaceholder}</option>
-                    {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-                  </select>
+                  <ProvinceField
+                    id="co-provinceCode"
+                    value={f.provinceCode}
+                    // Đổi tỉnh thì xoá phường cũ: phường của tỉnh trước không thuộc tỉnh mới.
+                    onChange={(code) => setF((d) => ({ ...d, provinceCode: code, ward: "" }))}
+                    error={errors.provinceCode}
+                    placeholder={dict.checkout.provincePlaceholder}
+                    notFoundLabel={dict.checkout.provinceNotFound}
+                  />
                 </Field>
               </div>
               <Field id="co-ward" label={dict.checkout.ward} error={errors.ward}>

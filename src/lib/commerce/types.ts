@@ -232,6 +232,22 @@ export interface Order {
   shipment?: { carrier: string | null; trackingNumber: string | null } | null;
 }
 
+/**
+ * Một dòng trong danh sách "các đơn của số điện thoại này".
+ *
+ * Cố ý nghèo thông tin: đủ để khách nhận ra đơn của mình và bấm vào, không hơn. Tên, địa chỉ và
+ * danh sách sản phẩm chỉ đi kèm khi xem chi tiết một đơn cụ thể.
+ */
+export interface OrderSummary {
+  ref: string;
+  createdAt: string;
+  status: OrderStatus;
+  total: number;
+  /** Tổng số món, để khách phân biệt hai đơn cùng ngày. */
+  itemCount: number;
+  simulated: boolean;
+}
+
 export class CommerceUnavailableError extends Error {
   constructor(message = "Commerce backend unavailable", public readonly causeDetail?: string) {
     super(message);
@@ -261,4 +277,6 @@ export interface CommerceProvider {
   /** Reconcile an unknown outcome: find an order created for this checkoutId. */
   findOrderByCheckoutId(checkoutId: string): Promise<Order | null>;
   getOrder(ref: string): Promise<Order | null>;
+  /** Các đơn của một số điện thoại, mới nhất trước. Không có nghĩa là nguồn này không tra được. */
+  listOrdersByPhone?(phone: string, limit: number): Promise<OrderSummary[]>;
 }

@@ -87,8 +87,12 @@ export const orderRequestSchema = z
     }
   });
 
+/**
+ * Tra cứu đơn. Số điện thoại là bắt buộc; mã đơn chỉ có khi khách bấm vào một đơn trong danh
+ * sách, tức là lúc xin chi tiết.
+ */
 export const trackRequestSchema = z.object({
-  orderRef: z.string().trim().min(3).max(20).regex(/^#?[A-Za-z0-9-]+$/),
+  orderRef: z.string().trim().min(3).max(20).regex(/^#?[A-Za-z0-9-]+$/).optional(),
   phone: phoneSchema,
 });
 

@@ -99,10 +99,30 @@ interface TrackedOrder {
   simulated: boolean;
 }
 
+/** Một dòng trong danh sách đơn của số điện thoại vừa tra. */
+interface OrderRow {
+  ref: string;
+  createdAt: string;
+  status: TrackedOrder["status"];
+  total: number;
+  itemCount: number;
+  simulated: boolean;
+}
+
+type TrackState = "idle" | "loading" | "loading-detail" | "empty" | "not-found" | "error" | "limited" | "unsupported";
+
+/**
+ * Tra cứu đơn bằng số điện thoại.
+ *
+ * Hai bước, cố ý: số điện thoại ra danh sách đơn, bấm một đơn mới gọi tiếp để lấy chi tiết.
+ * Chi tiết không đi kèm danh sách vì phần lớn khách chỉ cần nhìn trạng thái, và vì mỗi lần mở
+ * chi tiết máy chủ còn đối chiếu lại số điện thoại với đúng đơn đó.
+ */
 export function TrackOrderForm({ locale, dict }: { locale: Locale; dict: D }) {
-  const [ref, setRef] = useState("");
   const [phone, setPhone] = useState("");
-  const [state, setState] = useState<{ kind: "idle" | "loading" | "not-found" | "error" | "limited" } | { kind: "found"; order: TrackedOrder }>({ kind: "idle" });
+  const [orders, setOrders] = useState<OrderRow[] | null>(null);
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [state, setState] = useState<TrackState>("idle");
 
   const statusLabel: Record<TrackedOrder["status"], string> = {
     pending: dict.order.statusPending,
@@ -113,62 +133,127 @@ export function TrackOrderForm({ locale, dict }: { locale: Locale; dict: D }) {
     cancelled: dict.order.statusCancelled,
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const post = async (body: Record<string, string>) => {
+    const res = await fetch("/api/orders/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return res;
+  };
+
+  const fail = (status: number): TrackState =>
+    status === 429 ? "limited" : status === 503 ? "unsupported" : status === 404 ? "not-found" : "error";
+
+  const search = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ref.trim() || !phone.trim()) return setState({ kind: "not-found" });
-    setState({ kind: "loading" });
+    if (!phone.trim()) return setState("not-found");
+    setState("loading");
+    setOrder(null);
+    setOrders(null);
     try {
-      const res = await fetch("/api/orders/track", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderRef: ref.trim(), phone: phone.trim() }) });
-      if (res.ok) return setState({ kind: "found", order: ((await res.json()) as { order: TrackedOrder }).order });
-      setState({ kind: res.status === 404 ? "not-found" : res.status === 429 ? "limited" : "error" });
+      const res = await post({ phone: phone.trim() });
+      if (!res.ok) return setState(fail(res.status));
+      const list = ((await res.json()) as { orders: OrderRow[] }).orders;
+      setOrders(list);
+      setState(list.length ? "idle" : "empty");
     } catch {
-      setState({ kind: "error" });
+      setState("error");
     }
   };
 
+  const openOrder = async (ref: string) => {
+    setState("loading-detail");
+    try {
+      const res = await post({ phone: phone.trim(), orderRef: ref });
+      if (!res.ok) return setState(fail(res.status));
+      setOrder(((await res.json()) as { order: TrackedOrder }).order);
+      setState("idle");
+    } catch {
+      setState("error");
+    }
+  };
+
+  const busy = state === "loading" || state === "loading-detail";
+
   return (
     <div className="grid gap-10 lg:grid-cols-12">
-      <form onSubmit={submit} className="space-y-4 lg:col-span-5" noValidate>
+      <form onSubmit={search} className="space-y-4 lg:col-span-5" noValidate>
         <p className="text-ink-muted">{dict.order.trackIntro}</p>
-        <Field id="track-ref" label={dict.order.ref}>
-          <input id="track-ref" className={`${inputClass} uppercase`} value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" maxLength={20} />
-        </Field>
         <Field id="track-phone" label={dict.checkout.phone}>
           <input id="track-phone" className={inputClass} type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} />
         </Field>
-        <Button type="submit" size="lg" disabled={state.kind === "loading"}>{dict.order.trackSubmit}</Button>
+        <Button type="submit" size="lg" disabled={busy}>{dict.order.trackSubmit}</Button>
         <div aria-live="polite">
-          {state.kind === "not-found" ? <Notice tone="error">{dict.order.trackNotFound}</Notice> : null}
-          {state.kind === "limited" ? <Notice tone="error">{dict.checkout.errorRateLimited}</Notice> : null}
-          {state.kind === "error" ? <Notice tone="error">{dict.checkout.errorUnavailable}</Notice> : null}
+          {state === "empty" ? <Notice tone="error">{dict.order.trackNotFound}</Notice> : null}
+          {state === "not-found" ? <Notice tone="error">{dict.order.trackNotFound}</Notice> : null}
+          {state === "limited" ? <Notice tone="error">{dict.checkout.errorRateLimited}</Notice> : null}
+          {state === "unsupported" ? <Notice tone="error">{dict.order.trackUnavailable}</Notice> : null}
+          {state === "error" ? <Notice tone="error">{dict.checkout.errorUnavailable}</Notice> : null}
         </div>
       </form>
-      {state.kind === "found" ? (
-        <section className="rounded-lg border border-line bg-paper p-5 md:p-6 lg:col-span-7" aria-labelledby="tracked-title" data-testid="tracked-order">
-          <h2 id="tracked-title" className="text-subheading">{dict.order.ref} {state.order.ref}</h2>
-          <p className="text-caption text-ink-muted">{t(dict.order.placedOn, { date: formatDate(state.order.createdAt, locale) })}</p>
-          {state.order.simulated ? <Notice tone="sample" className="mt-4">{dict.order.simulatedNote}</Notice> : null}
-          <dl className="my-5 grid gap-3 sm:grid-cols-3">
-            <div><dt className="text-caption text-ink-muted">{dict.order.status}</dt><dd className="font-semibold text-green" data-testid="tracked-status">{statusLabel[state.order.status]}</dd></div>
-            <div><dt className="text-caption text-ink-muted">{dict.order.method}</dt><dd className="font-semibold">{state.order.fulfillment === "pickup" ? dict.checkout.pickup : `${dict.checkout.delivery}${state.order.province ? `, ${state.order.province}` : ""}`}</dd></div>
-            <div><dt className="text-caption text-ink-muted">{dict.order.payment}</dt><dd className="font-semibold">{state.order.financialStatus === "paid" ? dict.order.paymentPaid : dict.order.paymentPending}</dd></div>
-          </dl>
-          {state.order.shipment ? (
-            <dl className="mb-5 grid gap-3 rounded-md bg-surface-alt p-4 sm:grid-cols-2" data-testid="tracked-shipment">
-              {state.order.shipment.carrier ? (
-                <div><dt className="text-caption text-ink-muted">{dict.order.carrier}</dt><dd className="font-semibold">{state.order.shipment.carrier}</dd></div>
-              ) : null}
-              {state.order.shipment.trackingNumber ? (
-                <div><dt className="text-caption text-ink-muted">{dict.order.trackingNumber}</dt><dd className="font-semibold tabular-nums">{state.order.shipment.trackingNumber}</dd></div>
-              ) : null}
+
+      <div className="lg:col-span-7">
+        {/* Danh sách đơn. Ẩn khi đang mở chi tiết một đơn, để màn hình điện thoại không phải cuộn qua nó. */}
+        {orders?.length && !order ? (
+          <section aria-labelledby="track-list-title" data-testid="tracked-order-list">
+            <h2 id="track-list-title" className="text-subheading">{t(dict.order.trackCount, { count: String(orders.length) })}</h2>
+            <p className="mt-1 text-caption text-ink-muted">{dict.order.trackPick}</p>
+            <ul className="mt-4 space-y-3">
+              {orders.map((o) => (
+                <li key={o.ref}>
+                  <button
+                    type="button"
+                    onClick={() => void openOrder(o.ref)}
+                    disabled={busy}
+                    data-testid="tracked-order-row"
+                    className="flex w-full items-center justify-between gap-4 rounded-lg border border-line bg-paper p-4 text-left transition-colors duration-150 hover:border-green focus-visible:border-green disabled:opacity-60"
+                  >
+                    <span>
+                      <span className="font-semibold text-green">{o.ref}</span>
+                      <span className="mt-0.5 block text-caption text-ink-muted">
+                        {formatDate(o.createdAt, locale)} · {t(dict.order.trackItems, { count: String(o.itemCount) })}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block font-semibold">{formatPrice(o.total, locale)}</span>
+                      <span className="mt-0.5 block text-caption text-ink-muted">{statusLabel[o.status]}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {order ? (
+          <section className="rounded-lg border border-line bg-paper p-5 md:p-6" aria-labelledby="tracked-title" data-testid="tracked-order">
+            {orders && orders.length > 1 ? (
+              <button type="button" onClick={() => setOrder(null)} className="mb-4 text-small text-green underline underline-offset-4" data-testid="tracked-back">
+                {dict.order.trackBack}
+              </button>
+            ) : null}
+            <h2 id="tracked-title" className="text-subheading">{dict.order.ref} {order.ref}</h2>
+            <p className="text-caption text-ink-muted">{t(dict.order.placedOn, { date: formatDate(order.createdAt, locale) })}</p>
+            {order.simulated ? <Notice tone="sample" className="mt-4">{dict.order.simulatedNote}</Notice> : null}
+            <dl className="my-5 grid gap-3 sm:grid-cols-3">
+              <div><dt className="text-caption text-ink-muted">{dict.order.status}</dt><dd className="font-semibold text-green" data-testid="tracked-status">{statusLabel[order.status]}</dd></div>
+              <div><dt className="text-caption text-ink-muted">{dict.order.method}</dt><dd className="font-semibold">{order.fulfillment === "pickup" ? dict.checkout.pickup : `${dict.checkout.delivery}${order.province ? `, ${order.province}` : ""}`}</dd></div>
+              <div><dt className="text-caption text-ink-muted">{dict.order.payment}</dt><dd className="font-semibold">{order.financialStatus === "paid" ? dict.order.paymentPaid : dict.order.paymentPending}</dd></div>
             </dl>
-          ) : null}
-          <Lines lines={state.order.lines} locale={locale} />
-          <div className="mt-4">
-            <TotalsList locale={locale} dict={dict} subtotal={state.order.subtotal} discount={state.order.discount} shipping={state.order.shippingFee === 0 ? dict.checkout.shippingFree : state.order.shippingFee} total={state.order.total} />
-          </div>
-        </section>
-      ) : null}
+            {order.shipment ? (
+              <dl className="mb-5 grid gap-3 rounded-md bg-surface-alt p-4 sm:grid-cols-2" data-testid="tracked-shipment">
+                {order.shipment.carrier ? (
+                  <div><dt className="text-caption text-ink-muted">{dict.order.carrier}</dt><dd className="font-semibold">{order.shipment.carrier}</dd></div>
+                ) : null}
+                {order.shipment.trackingNumber ? (
+                  <div><dt className="text-caption text-ink-muted">{dict.order.trackingNumber}</dt><dd className="font-semibold tabular-nums">{order.shipment.trackingNumber}</dd></div>
+                ) : null}
+              </dl>
+            ) : null}
+            <Lines lines={order.lines} locale={locale} />
+            <div className="mt-4">
+              <TotalsList locale={locale} dict={dict} subtotal={order.subtotal} discount={order.discount} shipping={order.shippingFee === 0 ? dict.checkout.shippingFree : order.shippingFee} total={order.total} />
+            </div>
+          </section>
+        ) : null}
+      </div>
     </div>
   );
 }
