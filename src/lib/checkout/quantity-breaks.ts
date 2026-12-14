@@ -41,6 +41,20 @@ export interface QuantityOffer {
  */
 export const QUANTITY_OFFERS: readonly QuantityOffer[] = [
   { sku: "DEN-ST-LN04", listPrice: 99_000, unitPrices: [99_000, 59_000, 71_000] },
+  /**
+   * Agreed with the owner on 2026-12-14 for the 0.6W motion-sensor light (40/60lm):
+   *
+   *   1 cái  → 140.000
+   *   2 cái  → 258.000   (129.000 mỗi cái)
+   *   3 cái  → 357.000   (119.000 mỗi cái)
+   *   n cái  → 119.000 × n from three on
+   *
+   * The owner stated per-unit prices for each basket size; the entries are the marginal costs
+   * that reproduce them: 258.000 − 140.000 = 118.000 for the second, 357.000 − 258.000 = 99.000
+   * for the third, then 119.000 for every further one so the per-unit price holds at 119.000.
+   * The cheaper fourth (109.000) is a checkout offer and lives in ./topup.
+   */
+  { sku: "den-chuyen-dong-0.6w-02", listPrice: 140_000, unitPrices: [140_000, 118_000, 99_000, 119_000] },
 ];
 
 /** The offer attached to a SKU, whatever the basket holds — for telling a shopper it exists. */

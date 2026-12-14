@@ -122,3 +122,31 @@ describe("the ladder shown on the product page", () => {
     }
   });
 });
+
+/** The 0.6W motion light, agreed with the owner on 2026-12-14. */
+describe("the motion light's ladder", () => {
+  const MOTION = "den-chuyen-dong-0.6w-02";
+  const PRICE = 140_000;
+
+  it("charges exactly what the owner set, per piece", () => {
+    expect(offerLineTotal(MOTION, 1, PRICE)).toBeNull(); // one is the shelf price: no offer
+    expect(offerLineTotal(MOTION, 2, PRICE)).toBe(2 * 129_000);
+    expect(offerLineTotal(MOTION, 3, PRICE)).toBe(3 * 119_000);
+    for (const n of [4, 5, 6, 10]) expect(offerLineTotal(MOTION, n, PRICE), `${n} cái`).toBe(n * 119_000);
+  });
+
+  it("shows 1, 2 and 3 on the product page, with 3 saving the most", () => {
+    const rows = offerTable(MOTION, PRICE);
+    expect(rows.map((r) => r.total)).toEqual([140_000, 258_000, 357_000]);
+    expect(rows.map((r) => r.saving)).toEqual([0, 22_000, 63_000]);
+  });
+
+  it("matches the SKU however Sapo cases it", () => {
+    expect(offerForSku("DEN-CHUYEN-DONG-0.6W-02")?.sku).toBe(MOTION);
+  });
+
+  it("stands down if the Sapo price changes", () => {
+    expect(offerLineTotal(MOTION, 3, 150_000)).toBeNull();
+    expect(offerTable(MOTION, 150_000)).toEqual([]);
+  });
+});

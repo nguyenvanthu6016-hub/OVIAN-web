@@ -1,9 +1,9 @@
 import "server-only";
 import { signPayload, verifyPayload } from "@/lib/security/signing";
-import { TOPUP_TTL_MS, TOPUP_UNIT_PRICE, topupLineTotal, topupOffered, topupOrdinaryUnitPrice } from "./topup";
+import { TOPUP_TTL_MS, topupLineTotal, topupOffered, topupOrdinaryUnitPrice, topupUnitPrice } from "./topup";
 
 /**
- * Issuing and re-checking the "one more for 59.000" offer.
+ * Issuing and re-checking the "one more, cheaper" offer at the checkout.
  *
  * The offer is signed for the same reason the cross-sell is: a basket of four priced at the
  * ordinary 300.000 and one priced at 288.000 are told apart only by whether the shopper was
@@ -51,10 +51,11 @@ export function buildTopupOffer(
 ): TopupOffer | null {
   if (!topupOffered(sku, quantity, listPrice)) return null;
   const lineTotal = topupLineTotal(sku, quantity + 1, listPrice);
-  if (lineTotal === null) return null;
+  const unitPrice = topupUnitPrice(sku);
+  if (lineTotal === null || unitPrice === null) return null;
   return {
     variantId,
-    unitPrice: TOPUP_UNIT_PRICE,
+    unitPrice,
     ordinaryUnitPrice: topupOrdinaryUnitPrice(sku, listPrice),
     lineTotal,
     lineTotalNow,

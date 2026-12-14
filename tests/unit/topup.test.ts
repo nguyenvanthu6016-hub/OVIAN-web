@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOPUP_AT_QUANTITY, TOPUP_UNIT_PRICE, topupLineTotal, topupOffered, topupOrdinaryUnitPrice } from "@/lib/checkout/topup";
+import { TOPUP_AT_QUANTITY, topupLineTotal, topupOffered, topupOrdinaryUnitPrice, topupUnitPrice } from "@/lib/checkout/topup";
 import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
 
 const LAMP = "DEN-ST-LN04";
@@ -35,7 +35,7 @@ describe("who is shown the offer", () => {
 describe("what the basket costs once the offer is taken", () => {
   it("is the three-lamp price plus 59.000", () => {
     expect(topupLineTotal(LAMP, 4, LIST)).toBe(288_000);
-    expect(topupLineTotal(LAMP, 4, LIST)).toBe(offerLineTotal(LAMP, 3, LIST)! + TOPUP_UNIT_PRICE);
+    expect(topupLineTotal(LAMP, 4, LIST)).toBe(offerLineTotal(LAMP, 3, LIST)! + topupUnitPrice(LAMP)!);
   });
 
   it("beats buying four outright, which is the whole point", () => {
@@ -82,10 +82,40 @@ describe("the price struck through on the card", () => {
   });
 
   it("is above the offer price, so the card never shows a saving that is not one", () => {
-    expect(topupOrdinaryUnitPrice(LAMP, LIST)).toBeGreaterThan(TOPUP_UNIT_PRICE);
+    expect(topupOrdinaryUnitPrice(LAMP, LIST)).toBeGreaterThan(topupUnitPrice(LAMP)!);
   });
 
   it("falls back to the shelf price when there is no ladder to read", () => {
     expect(topupOrdinaryUnitPrice(OTHER, LIST)).toBe(LIST);
+  });
+});
+
+/** The 0.6W motion light, agreed 2026-12-14: three at 119.000 each, then a fourth for 109.000. */
+describe("the motion light's fourth", () => {
+  const MOTION = "den-chuyen-dong-0.6w-02";
+  const PRICE = 140_000;
+
+  it("is offered at three, at 109.000", () => {
+    expect(topupOffered(MOTION, 3, PRICE)).toBe(true);
+    expect(topupUnitPrice(MOTION)).toBe(109_000);
+    for (const q of [1, 2, 4, 5]) expect(topupOffered(MOTION, q, PRICE), `${q} cái`).toBe(false);
+  });
+
+  it("makes four cost 357.000 + 109.000", () => {
+    expect(topupLineTotal(MOTION, 4, PRICE)).toBe(466_000);
+  });
+
+  it("strikes through the 119.000 a fourth costs without it, not the 140.000 shelf price", () => {
+    expect(topupOrdinaryUnitPrice(MOTION, PRICE)).toBe(119_000);
+  });
+
+  it("keeps the night light's own 59.000", () => {
+    expect(topupUnitPrice("DEN-ST-LN04")).toBe(59_000);
+    expect(topupUnitPrice(" DEN-CHUYEN-DONG-0.6W-02 ")).toBe(109_000);
+  });
+
+  it("stands down when the price in Sapo is no longer 140.000", () => {
+    expect(topupOffered(MOTION, 3, 150_000)).toBe(false);
+    expect(topupLineTotal(MOTION, 4, 150_000)).toBeNull();
   });
 });
