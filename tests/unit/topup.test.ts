@@ -119,3 +119,28 @@ describe("the motion light's fourth", () => {
     expect(topupLineTotal(MOTION, 4, 150_000)).toBeNull();
   });
 });
+
+/** The mini night light, agreed 2026-12-15: three at 89.000 each, then a fourth for 79.000. */
+describe("the mini night light's fourth", () => {
+  const MINI = "DEN-ST-LN02";
+  const PRICE = 112_000;
+
+  it("is offered at three only, at 79.000", () => {
+    expect(topupOffered(MINI, 3, PRICE)).toBe(true);
+    expect(topupUnitPrice(MINI)).toBe(79_000);
+    for (const q of [1, 2, 4, 5]) expect(topupOffered(MINI, q, PRICE), `${q} cái`).toBe(false);
+  });
+
+  it("makes four cost 267.000 + 79.000, against 356.000 bought outright", () => {
+    expect(topupLineTotal(MINI, 4, PRICE)).toBe(346_000);
+    expect(offerLineTotal(MINI, 4, PRICE)).toBe(356_000);
+  });
+
+  it("strikes through the 89.000 a fourth costs without it", () => {
+    expect(topupOrdinaryUnitPrice(MINI, PRICE)).toBe(89_000);
+  });
+
+  it("stands down when the price in Sapo is no longer 112.000", () => {
+    expect(topupOffered(MINI, 3, 120_000)).toBe(false);
+  });
+});

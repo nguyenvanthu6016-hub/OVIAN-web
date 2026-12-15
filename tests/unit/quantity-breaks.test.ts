@@ -150,3 +150,27 @@ describe("the motion light's ladder", () => {
     expect(offerTable(MOTION, 150_000)).toEqual([]);
   });
 });
+
+/** The mini plug-in night light, agreed with the owner on 2026-12-15. */
+describe("the mini night light's ladder", () => {
+  const MINI = "DEN-ST-LN02";
+  const PRICE = 112_000;
+
+  it("charges exactly what the owner set, per piece", () => {
+    expect(offerLineTotal(MINI, 1, PRICE)).toBeNull();
+    expect(offerLineTotal(MINI, 2, PRICE)).toBe(2 * 99_000);
+    expect(offerLineTotal(MINI, 3, PRICE)).toBe(3 * 89_000);
+    for (const n of [4, 5, 6, 10]) expect(offerLineTotal(MINI, n, PRICE), `${n} cái`).toBe(n * 89_000);
+  });
+
+  it("shows 1, 2 and 3 on the product page, with 3 saving the most", () => {
+    const rows = offerTable(MINI, PRICE);
+    expect(rows.map((r) => r.total)).toEqual([112_000, 198_000, 267_000]);
+    expect(rows.map((r) => r.saving)).toEqual([0, 26_000, 69_000]);
+  });
+
+  it("stands down if the Sapo price changes", () => {
+    expect(offerLineTotal(MINI, 3, 120_000)).toBeNull();
+    expect(offerTable(MINI, 120_000)).toEqual([]);
+  });
+});

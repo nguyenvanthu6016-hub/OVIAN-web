@@ -23,6 +23,8 @@ export const TOPUP_OFFERS: readonly { sku: string; unitPrice: number }[] = [
   { sku: "DEN-ST-LN04", unitPrice: 59_000 },
   // 0.6W motion-sensor light, agreed 2026-12-14: 109.000 against the ordinary 119.000.
   { sku: "den-chuyen-dong-0.6w-02", unitPrice: 109_000 },
+  // Mini plug-in night light, agreed 2026-12-15: 79.000 against the ordinary 89.000.
+  { sku: "DEN-ST-LN02", unitPrice: 79_000 },
 ];
 
 /** Offered only to a basket holding exactly this many of it. */

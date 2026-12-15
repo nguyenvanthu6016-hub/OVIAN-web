@@ -55,6 +55,19 @@ export const QUANTITY_OFFERS: readonly QuantityOffer[] = [
    * The cheaper fourth (109.000) is a checkout offer and lives in ./topup.
    */
   { sku: "den-chuyen-dong-0.6w-02", listPrice: 140_000, unitPrices: [140_000, 118_000, 99_000, 119_000] },
+  /**
+   * Agreed with the owner on 2026-12-15 for the mini plug-in light-sensor night light (0.6W):
+   *
+   *   1 cái  → 112.000 (the Sapo price)
+   *   2 cái  → 198.000   (99.000 mỗi cái)
+   *   3 cái  → 267.000   (89.000 mỗi cái)
+   *   n cái  →  89.000 × n from three on
+   *
+   * Marginal entries as for the motion light: 198.000 − 112.000 = 86.000, 267.000 − 198.000 =
+   * 69.000, then 89.000 so the per-unit price holds. The 79.000 fourth is a checkout offer in
+   * ./topup.
+   */
+  { sku: "DEN-ST-LN02", listPrice: 112_000, unitPrices: [112_000, 86_000, 69_000, 89_000] },
 ];
 
 /** The offer attached to a SKU, whatever the basket holds — for telling a shopper it exists. */
