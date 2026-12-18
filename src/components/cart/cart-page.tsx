@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Quote } from "@/lib/checkout/pricing";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { t } from "@/lib/i18n/dictionaries";
+import { t } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
 import { cartActions, cartHasBatteryDeal, cartSubtotal, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote } from "@/lib/client/quote";

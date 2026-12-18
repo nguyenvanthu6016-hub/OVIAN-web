@@ -6,8 +6,7 @@ import type { AcceptedUpsell, UpsellOffer } from "@/lib/checkout/upsell-offer";
 import type { AcceptedTopup } from "@/lib/checkout/topup-offer";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { t } from "@/lib/i18n/dictionaries";
-import { formatPrice } from "@/lib/i18n/format";
+import { t, formatPrice } from "@/lib/i18n/format";
 import type { CartLine } from "./stores";
 
 export type QuoteResult = { ok: true; quote: QuoteWithOffers } | { ok: false; error: "unavailable" | "rate-limited" | "validation" | "network" };

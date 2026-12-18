@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { isLocale, type Locale } from "@/lib/i18n/config";
-import { getDictionary } from "@/lib/i18n/dictionaries";
+import { systemStrings } from "@/lib/i18n/system-strings";
 import { routes } from "@/lib/routes";
 import { Button, ButtonLink } from "@/components/ui/primitives";
 
@@ -13,15 +13,15 @@ function useLocale(): Locale {
 
 export function NotFoundView() {
   const locale = useLocale();
-  const d = getDictionary(locale);
+  const s = systemStrings[locale];
   return (
     <div className="container-page page-x py-20">
       <p className="text-caption text-ink-muted">404</p>
-      <h1 className="mt-2 text-display">{d.errors.notFoundTitle}</h1>
-      <p className="mt-3 max-w-prose text-ink">{d.errors.notFoundBody}</p>
+      <h1 className="mt-2 text-display">{s.notFoundTitle}</h1>
+      <p className="mt-3 max-w-prose text-ink">{s.notFoundBody}</p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <ButtonLink href={routes.home(locale)}>{d.errors.goHome}</ButtonLink>
-        <ButtonLink href={routes.products(locale)} variant="secondary">{d.common.allProducts}</ButtonLink>
+        <ButtonLink href={routes.home(locale)}>{s.goHome}</ButtonLink>
+        <ButtonLink href={routes.products(locale)} variant="secondary">{s.allProducts}</ButtonLink>
       </div>
     </div>
   );
@@ -29,14 +29,14 @@ export function NotFoundView() {
 
 export function ErrorView({ reset }: { reset: () => void }) {
   const locale = useLocale();
-  const d = getDictionary(locale);
+  const s = systemStrings[locale];
   return (
     <div className="container-page page-x py-20">
-      <h1 className="text-display">{d.errors.genericTitle}</h1>
-      <p className="mt-3 max-w-prose text-ink">{d.errors.genericBody}</p>
+      <h1 className="text-display">{s.genericTitle}</h1>
+      <p className="mt-3 max-w-prose text-ink">{s.genericBody}</p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button onClick={reset}>{d.common.retry}</Button>
-        <ButtonLink href={routes.home(locale)} variant="secondary">{d.errors.goHome}</ButtonLink>
+        <Button onClick={reset}>{s.retry}</Button>
+        <ButtonLink href={routes.home(locale)} variant="secondary">{s.goHome}</ButtonLink>
       </div>
     </div>
   );

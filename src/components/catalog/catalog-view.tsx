@@ -20,6 +20,8 @@ export async function CatalogView({
   emptyAction?: { href: string; label: string };
 }) {
   const d = getDictionary(locale);
+  // Only the sections the filters read: the whole dictionary would ride along in every catalogue page.
+  const filterDict = { catalog: d.catalog, common: d.common };
   let page: ProductPage;
   try {
     page = await getCommerce().queryProducts(query);
@@ -37,9 +39,9 @@ export async function CatalogView({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-12">
-      <FilterSidebar facets={page.facets} priceRange={page.priceRange} locale={locale} dict={d} />
+      <FilterSidebar facets={page.facets} priceRange={page.priceRange} locale={locale} dict={filterDict} />
       <div>
-        <FilterToolbar facets={page.facets} priceRange={page.priceRange} locale={locale} dict={d} total={page.total} activeChips={chips} />
+        <FilterToolbar facets={page.facets} priceRange={page.priceRange} locale={locale} dict={filterDict} total={page.total} activeChips={chips} />
         {page.items.length ? (
           <>
             <ProductGrid products={page.items} locale={locale} dict={d} priorityCount={4} />

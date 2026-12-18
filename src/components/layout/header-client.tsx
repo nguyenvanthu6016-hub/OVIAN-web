@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { t } from "@/lib/i18n/dictionaries";
+import { t } from "@/lib/i18n/format";
 import { routes, switchLocalePath } from "@/lib/routes";
 import { cartCount, cartDrawer, useCart, useWishlist } from "@/lib/client/stores";
 import { Drawer } from "@/components/ui/drawer";

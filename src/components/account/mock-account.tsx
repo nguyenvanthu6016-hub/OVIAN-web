@@ -7,7 +7,7 @@ import { useHydrated } from "@/lib/client/use-hydrated";
 import { provinces, provinceName } from "@/lib/checkout/provinces";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { t } from "@/lib/i18n/dictionaries";
+import { t } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
 import { Button, ButtonLink, Field, Notice, inputClass } from "@/components/ui/primitives";
 

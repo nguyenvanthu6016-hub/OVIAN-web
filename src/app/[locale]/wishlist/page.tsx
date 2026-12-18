@@ -20,7 +20,7 @@ export default async function WishlistPage({ params }: PageProps<"/[locale]/wish
     <div className="container-page page-x pb-8 pt-8">
       <h1 className="text-display">{d.wishlist.title}</h1>
       <p className="mb-8 mt-2 text-caption text-ink-muted">{d.wishlist.note}</p>
-      <WishlistGrid locale={locale} dict={d} empty={<EmptyState title={d.wishlist.empty} action={<ButtonLink href={routes.products(locale)}>{d.cart.continue}</ButtonLink>} />} />
+      <WishlistGrid locale={locale} dict={{ product: d.product }} empty={<EmptyState title={d.wishlist.empty} action={<ButtonLink href={routes.products(locale)}>{d.cart.continue}</ButtonLink>} />} />
     </div>
   );
 }

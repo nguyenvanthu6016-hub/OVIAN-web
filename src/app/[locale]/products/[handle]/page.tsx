@@ -159,7 +159,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
       <Breadcrumbs label={d.common.breadcrumb} items={crumbs.slice(0, -1)} />
 
       <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:gap-12">
-        <ProductPurchase product={p} locale={locale} dict={d} reviews={reviewSummary} promises={promises} certificates={certificates} shipFee={promiseData.shipFee} freeFromItems={promiseData.freeFromItems} />
+        <ProductPurchase product={p} locale={locale} dict={{ product: d.product, common: d.common }} reviews={reviewSummary} promises={promises} certificates={certificates} shipFee={promiseData.shipFee} freeFromItems={promiseData.freeFromItems} />
       </div>
 
       <section className="mt-16 grid gap-10 border-t border-line pt-10 lg:grid-cols-12" aria-labelledby="details-title">
@@ -227,7 +227,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
         </section>
       ) : null}
 
-      <RecentlyViewed locale={locale} dict={d} excludeId={p.id} title={d.product.recentlyViewed} />
+      <RecentlyViewed locale={locale} dict={{ product: d.product }} excludeId={p.id} title={d.product.recentlyViewed} />
     </div>
   );
 }
