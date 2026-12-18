@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
-import { cartDrawer, cartSubtotal, useCart, useCartDrawerOpen } from "@/lib/client/stores";
+import { cartDrawer, cartHasBatteryDeal, cartSubtotal, useCart, useCartDrawerOpen } from "@/lib/client/stores";
 import { Drawer } from "@/components/ui/drawer";
 import { ButtonLink } from "@/components/ui/primitives";
 import { CartLines } from "./cart-lines";
@@ -38,7 +38,7 @@ export function CartDrawer({ locale, dict }: { locale: Locale; dict: Pick<Dictio
     >
       <div className="px-4">
         {cart.lines.length ? (
-          <CartLines lines={cart.lines} locale={locale} dict={dict} compact onNavigate={close} />
+          <CartLines lines={cart.lines} locale={locale} dict={dict} compact onNavigate={close} batteryDeal={cartHasBatteryDeal(cart)} />
         ) : (
           <div className="py-10">
             <p className="text-subheading text-green">{dict.cart.empty}</p>

@@ -11,6 +11,7 @@ import { cartActions, cartDrawer, pushRecent } from "@/lib/client/stores";
 import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
 import { offerLineTotal, offerTable } from "@/lib/checkout/quantity-breaks";
+import { BATTERY_DEAL_COUNT, BATTERY_DEAL_PRICE, earnsBatteryDeal } from "@/lib/checkout/battery-deal";
 import type { CertificateCard } from "@/lib/product/certificates";
 
 import { QuantityStepper } from "@/components/cart/quantity";
@@ -120,6 +121,13 @@ export function ProductPurchase({
     : [];
   const max = variant?.inventoryQuantity ?? null;
   const available = !!variant?.available;
+  /**
+   * The clock's "10 viên pin chỉ +15.000". Not ticked to begin with: this shop is paid on
+   * delivery, and a parcel that costs more than the shopper remembers choosing is one that gets
+   * refused at the door.
+   */
+  const batteryDealHere = earnsBatteryDeal(variant?.sku);
+  const [withBatteries, setWithBatteries] = useState(false);
   const low = available && max !== null && max <= 3;
 
   /**
@@ -156,6 +164,9 @@ export function ProductPurchase({
       },
       qty,
     );
+    // Recorded with the basket, not reported to Meta on its own: the AddToCart above stays exactly
+    // what it was, and the Purchase event carries the real total from the server either way.
+    if (batteryDealHere && withBatteries) cartActions.setBatteryDeal(true);
     if (then === "checkout") {
       router.push(routes.checkout(locale));
       return;
@@ -259,6 +270,31 @@ export function ProductPurchase({
                 );
               })}
             </ul>
+          ) : null}
+
+          {batteryDealHere && available ? (
+            <label
+              className={cx(
+                "mt-4 flex min-h-11 cursor-pointer items-start gap-3 rounded-sm border px-3 py-2.5 transition-colors duration-150",
+                withBatteries ? "border-green bg-surface-alt" : "border-line hover:border-green",
+              )}
+              data-testid="battery-deal"
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-[var(--color-green)]"
+                checked={withBatteries}
+                onChange={(e) => setWithBatteries(e.target.checked)}
+                data-testid="battery-deal-toggle"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline gap-x-2 text-small font-semibold">
+                  {t(dict.product.batteryDealLabel, { count: BATTERY_DEAL_COUNT })}
+                  <span className="text-green">{t(dict.product.batteryDealPrice, { price: formatPrice(BATTERY_DEAL_PRICE, locale) })}</span>
+                </span>
+                <span className="block text-caption text-ink-muted">{dict.product.batteryDealNote}</span>
+              </span>
+            </label>
           ) : null}
 
           <p className={cx("mt-5 flex items-center gap-2 text-small", available ? "text-green" : "text-danger")} aria-live="polite">

@@ -1,5 +1,6 @@
 "use client";
 import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
+import { BATTERY_DEAL_PRICE, basketEarnsBatteryDeal } from "@/lib/checkout/battery-deal";
 
 import { useSyncExternalStore } from "react";
 
@@ -83,6 +84,12 @@ export interface CartLine {
 export interface CartState {
   lines: CartLine[];
   couponCode: string | null;
+  /**
+   * The shopper asked for the clock's battery deal. A wish kept with the basket so it survives
+   * the trip to the checkout; it does nothing unless the basket holds a clock, and the server
+   * decides whether it applies. Absent on carts saved before the deal existed.
+   */
+  batteryDeal?: boolean;
 }
 
 export const cartStore = createLocalStore<CartState>("ovian.cart.v1", { lines: [], couponCode: null });
@@ -111,6 +118,9 @@ export const cartActions = {
   setCoupon(code: string | null) {
     cartStore.set((s) => ({ ...s, couponCode: code }));
   },
+  setBatteryDeal(on: boolean) {
+    cartStore.set((s) => ({ ...s, batteryDeal: on }));
+  },
   /** Apply server quote corrections (prices, removed lines, reduced quantities). */
   reconcile(serverLines: { variantId: string; quantity: number; unitPrice: number }[]) {
     cartStore.set((s) => ({
@@ -124,14 +134,17 @@ export const cartActions = {
     }));
   },
   clear() {
-    cartStore.set({ lines: [], couponCode: null });
+    cartStore.set({ lines: [], couponCode: null, batteryDeal: false });
   },
 };
 
 export const cartCount = (s: CartState) => s.lines.reduce((n, l) => n + l.quantity, 0);
 /** What the basket costs, quantity offers included, so the drawer does not promise the wrong sum. */
 export const cartLineTotal = (l: CartLine) => offerLineTotal(l.sku, l.quantity, l.price) ?? l.quantity * l.price;
-export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + cartLineTotal(l), 0);
+/** The battery deal is in this basket: asked for, and there is a clock for it to go with. */
+export const cartHasBatteryDeal = (s: CartState) => !!s.batteryDeal && basketEarnsBatteryDeal(s.lines);
+export const cartSubtotal = (s: CartState) =>
+  s.lines.reduce((n, l) => n + cartLineTotal(l), 0) + (cartHasBatteryDeal(s) ? BATTERY_DEAL_PRICE : 0);
 
 /* ---------- Wishlist & recently viewed (product ids only) ---------- */
 export const wishlistStore = createLocalStore<string[]>("ovian.wishlist.v1", []);

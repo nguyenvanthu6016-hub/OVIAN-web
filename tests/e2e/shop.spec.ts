@@ -919,3 +919,97 @@ test.describe("a quantity offer", () => {
     })).toBe(229_000);
   });
 });
+
+/**
+ * The clock's "10 viên pin chỉ +15.000", agreed with the owner on 2026-12-18. The sample clock and
+ * batteries carry the live SKUs and Sapo variant ids, so this exercises the production rule.
+ * Sample delivery to Hà Nội is 25.000 and free from two items.
+ */
+test.describe("the clock's battery deal", () => {
+  const CLOCK = "dong-ho-mau-kem-pin";
+
+  test("ticked on the clock's page, it is in the basket, the checkout and the order @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    const queued = () => page.evaluate(() => (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue?.map((a) => String(a[1])) ?? []);
+
+    await page.goto(`/vi/products/${CLOCK}`);
+    const deal = page.getByTestId("battery-deal");
+    await expect(deal).toContainText("Thêm 10 viên pin AAA Toshiba");
+    await expect(deal).toContainText("15.000");
+    // Not ticked for them: a COD parcel dearer than the shopper remembers choosing gets refused.
+    await expect(page.getByTestId("battery-deal-toggle")).not.toBeChecked();
+    await page.getByTestId("battery-deal-toggle").check();
+    await page.getByTestId("add-to-cart").click();
+
+    // One AddToCart, for the clock, exactly as before the deal existed.
+    await expect.poll(queued).toContain("AddToCart");
+    expect((await queued()).filter((e) => e === "AddToCart")).toHaveLength(1);
+
+    const drawer = page.locator("#cart-drawer");
+    await expect(drawer.getByTestId("cart-battery-line")).toContainText("10 viên pin AAA Toshiba");
+    await expect(drawer).toContainText("162.000"); // 147.000 + 15.000
+    await page.keyboard.press("Escape");
+
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("battery-line")).toContainText("15.000");
+    await expect(page.getByTestId("battery-line")).toContainText("44.000"); // the shelf price, struck through
+    // The batteries do not make it two items: delivery is still charged.
+    await expect(page.getByTestId("shipping")).toHaveText(/25\.000/);
+    await expect(page.getByTestId("total")).toHaveText(/187\.000/);
+    await expect(page.getByTestId("battery-offer")).toHaveCount(0);
+
+    await placeOrder(page);
+    await expectOrderConfirmed(page);
+    // The confirmation's own summary: both packs, named so the packer knows why they cost less.
+    await expect(page.locator("main")).toContainText("187.000");
+    await expect(page.locator("main").getByText(/deal kèm đồng hồ/)).toHaveCount(2);
+  });
+
+  test("left unticked, the checkout offers it once, and it can be taken off again @mobile", async ({ page }) => {
+    await addToCart(page, CLOCK);
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("total")).toHaveText(/172\.000/);
+
+    const offer = page.getByTestId("battery-offer");
+    await expect(offer).toContainText("Đồng hồ không kèm pin");
+    await expect(offer).toContainText("44.000");
+    // One offer card at a time: the cross-sell waits while this one is up.
+    await expect(page.getByTestId("upsell-offer")).toHaveCount(0);
+
+    await page.getByTestId("battery-add").click();
+    await expect(page.getByTestId("battery-line")).toBeVisible();
+    await expect(page.getByTestId("total")).toHaveText(/187\.000/);
+    await expect(offer).toHaveCount(0);
+
+    await page.getByTestId("battery-remove").click();
+    await expect(page.getByTestId("battery-line")).toHaveCount(0);
+    await expect(page.getByTestId("total")).toHaveText(/172\.000/);
+    await expect(page.getByTestId("battery-offer")).toBeVisible();
+  });
+
+  test("is not offered with anything but a clock @mobile", async ({ page }) => {
+    await addToCart(page, "coc-su-trang-350ml");
+    await page.goto("/vi/checkout");
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("total")).toBeVisible();
+    await expect(page.getByTestId("battery-offer")).toHaveCount(0);
+    await page.goto("/vi/products/coc-su-trang-350ml");
+    await expect(page.getByTestId("battery-deal")).toHaveCount(0);
+  });
+
+  test("a second clock ships free, still with one deal of 15.000 @mobile", async ({ page }) => {
+    await page.goto(`/vi/products/${CLOCK}`);
+    await page.getByTestId("battery-deal-toggle").check();
+    await page.getByRole("button", { name: "Tăng số lượng" }).first().click();
+    await page.getByTestId("add-to-cart").click();
+    await page.keyboard.press("Escape");
+    await page.goto("/vi/checkout");
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("shipping")).toHaveText(/Miễn phí/);
+    await expect(page.getByTestId("total")).toHaveText(/309\.000/); // 2 × 147.000 + 15.000
+  });
+});

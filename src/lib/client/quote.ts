@@ -19,6 +19,7 @@ export async function fetchQuote(body: {
   provinceCode?: string | null;
   upsell?: AcceptedUpsell | null;
   topup?: AcceptedTopup | null;
+  batteryDeal?: boolean | null;
 }, signal?: AbortSignal): Promise<QuoteResult> {
   try {
     const res = await fetch("/api/checkout/quote", {
@@ -32,6 +33,7 @@ export async function fetchQuote(body: {
         provinceCode: body.provinceCode || null,
         upsell: body.upsell ?? null,
         topup: body.topup ?? null,
+        batteryDeal: !!body.batteryDeal,
       }),
     });
     if (res.ok) return { ok: true, quote: ((await res.json()) as { quote: QuoteWithOffers }).quote };

@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
 import { routes } from "@/lib/routes";
-import { cartActions, cartSubtotal, useCart } from "@/lib/client/stores";
+import { cartActions, cartHasBatteryDeal, cartSubtotal, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote } from "@/lib/client/quote";
 import { useHydrated } from "@/lib/client/use-hydrated";
 import { Button, ButtonLink, EmptyState, Notice, cx, inputClass } from "@/components/ui/primitives";
@@ -29,7 +29,7 @@ export function CartPageClient({ locale, dict, promises = [] }: { locale: Locale
   useEffect(() => {
     if (!cart.lines.length) return;
     const ctrl = new AbortController();
-    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: "delivery" }, ctrl.signal)
+    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: "delivery", batteryDeal: cartHasBatteryDeal(cart) }, ctrl.signal)
       .then((r) => {
         if (!r.ok) return setError(r.error === "unavailable" ? dict.errors.unavailableBody : dict.errors.genericBody);
         setError(null);
@@ -43,7 +43,7 @@ export function CartPageClient({ locale, dict, promises = [] }: { locale: Locale
       .catch(() => undefined);
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesKey, cart.couponCode, locale]);
+  }, [linesKey, cart.couponCode, cart.batteryDeal, locale]);
 
   if (!hydrated) return <div className="h-64" aria-busy="true" />;
 
@@ -56,7 +56,7 @@ export function CartPageClient({ locale, dict, promises = [] }: { locale: Locale
     e.preventDefault();
     const c = code.trim().toUpperCase();
     if (!c) return;
-    const r = await fetchQuote({ lines: cart.lines, couponCode: c, fulfillment: "delivery" });
+    const r = await fetchQuote({ lines: cart.lines, couponCode: c, fulfillment: "delivery", batteryDeal: cartHasBatteryDeal(cart) });
     if (!r.ok) return setCouponMsg({ ok: false, text: dict.errors.genericBody });
     const issue = r.quote.changes.find((x) => x.kind === "coupon");
     if (issue) setCouponMsg({ ok: false, text: describeChange(issue, locale, dict) });
@@ -77,7 +77,7 @@ export function CartPageClient({ locale, dict, promises = [] }: { locale: Locale
           </Notice>
         ) : null}
         <div className="border-t border-line">
-          <CartLines lines={cart.lines} locale={locale} dict={dict} />
+          <CartLines lines={cart.lines} locale={locale} dict={dict} batteryDeal={cartHasBatteryDeal(cart)} />
         </div>
         <ButtonLink href={routes.products(locale)} variant="ghost" className="mt-4 -ml-3">{dict.cart.continue}</ButtonLink>
       </div>

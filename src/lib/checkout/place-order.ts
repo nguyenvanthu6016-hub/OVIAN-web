@@ -61,8 +61,10 @@ export function fingerprint(req: OrderRequest): string {
   // The upsell changes what is bought and what it costs, so two carts that differ only by the
   // offer must not share a fingerprint.
   const upsell = req.upsell ? `${req.upsell.variantId}x${req.upsell.quantity}` : "";
+  // Likewise the battery deal: it adds two lines and 15.000.
+  const battery = req.batteryDeal ? "battery" : "";
   return createHash("sha256")
-    .update([lines, upsell, req.fulfillment, req.couponCode ?? "", req.address?.provinceCode ?? "", req.customer.phone].join("|"))
+    .update([lines, upsell, battery, req.fulfillment, req.couponCode ?? "", req.address?.provinceCode ?? "", req.customer.phone].join("|"))
     .digest("hex")
     .slice(0, 32);
 }
@@ -110,6 +112,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
       provinceCode: req.fulfillment === "delivery" ? req.address?.provinceCode : null,
       upsell: req.upsell,
       topup: req.topup,
+      batteryDeal: req.batteryDeal,
     });
   } catch (e) {
     await releaseCheckout(req.checkoutId);

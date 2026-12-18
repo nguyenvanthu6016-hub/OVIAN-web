@@ -176,6 +176,11 @@ export interface OrderLine {
   compareAtPrice?: number;
   /** true when this line came from the checkout upsell, priced at the deeper discount. */
   upsell?: true;
+  /**
+   * true when this line is part of a deal attached to another product in the order (the clock's
+   * 10 batteries for 15.000). `unitPrice` is the deal price; `compareAtPrice` the shelf price.
+   */
+  bundle?: true;
   /** true when the quantity earned a discount; see `bulkDiscount` for how much. */
   bulk?: true;
   /** The shop's ordinary price for one, kept so the saving can be shown. */

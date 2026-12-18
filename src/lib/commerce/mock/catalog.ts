@@ -128,6 +128,33 @@ export const mockProducts: MockProduct[] = [
     tags: ["color:trang"], createdAt: "2026-11-01",
   },
   {
+    // Real SKUs on purpose, as above: the battery deal is keyed on them. No sale price, so it
+    // stays out of the checkout cross-sell's pool and the existing offer tests see what they did.
+    id: "p-1098", handle: "dong-ho-mau-kem-pin", vi: "Đồng hồ báo thức mẫu (deal pin)", en: "Sample alarm clock (battery deal)",
+    summaryVi: "Sản phẩm mẫu để thử deal pin kèm đồng hồ.", summaryEn: "Sample product for the battery deal.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-work"], shape: "box", tones: ["ivory", "stone"], options: [color],
+    variants: [
+      { id: "v-1098-1", sku: "dong-ho-01-tr", options: { color: "Trắng" }, price: 147000, stock: 40, tone: "ivory" },
+      { id: "v-1098-2", sku: "dong-ho-01-d", options: { color: "Đen" }, price: 147000, stock: 20, tone: "stone" },
+    ],
+    material: C("Nhựa", "Plastic"), dimensions: "14 × 5 × 8 cm",
+    tags: ["color:trang"], createdAt: "2026-06-01",
+  },
+  {
+    // Variant ids match the live Sapo ids the deal is configured with, so the deal finds them here.
+    id: "p-1097", handle: "pin-aaa-mau", vi: "Pin AAA mẫu", en: "Sample AAA batteries",
+    summaryVi: "Sản phẩm mẫu cho deal pin.", summaryEn: "Sample product for the battery deal.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-work"], shape: "box", tones: ["ivory"], options: [{ key: "pack", vi: "Loại", en: "Pack" }],
+    variants: [
+      { id: "234991531", sku: "Pin-3AA-6Vien", options: { pack: "6 Viên" }, price: 24000, compareAt: 34000, stock: 199, tone: "ivory" },
+      { id: "234991532", sku: "Pin-3AA-4Vien", options: { pack: "4 Viên" }, price: 20000, stock: 199, tone: "ivory" },
+    ],
+    material: C("Kiềm", "Alkaline"), dimensions: "AAA",
+    tags: [], createdAt: "2026-06-01",
+  },
+  {
     id: "p-1004", handle: "chau-gom-men-mo", vi: "Chậu gốm men mờ", en: "Matte glazed ceramic pot",
     summaryVi: "Có lỗ thoát nước và đĩa lót.", summaryEn: "With a drainage hole and saucer.",
     descVi: "Gốm Bát Tràng nung 1.200 °C, men mờ. Kèm đĩa lót cùng màu.",

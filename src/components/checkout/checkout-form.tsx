@@ -18,6 +18,7 @@ import type { AcceptedUpsell, UpsellOffer } from "@/lib/checkout/upsell-offer";
 import type { AcceptedTopup, TopupOffer } from "@/lib/checkout/topup-offer";
 import type { QuoteWithOffers } from "@/lib/checkout/quote";
 import { TOPUP_AT_QUANTITY } from "@/lib/checkout/topup";
+import { BATTERY_DEAL_COUNT } from "@/lib/checkout/battery-deal";
 import type { Coupon } from "@/lib/commerce/types";
 import { voucherState } from "@/lib/checkout/voucher";
 import { ProvinceField } from "@/components/checkout/province-field";
@@ -133,7 +134,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   useEffect(() => {
     if (!cart.lines.length) return;
     const ctrl = new AbortController();
-    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell, topup: topupAccepted }, ctrl.signal)
+    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell, topup: topupAccepted, batteryDeal: !!cart.batteryDeal }, ctrl.signal)
       .then((r) => {
         if (r.ok) { setQuote(r.quote); setQuoteError(null); }
         else setQuoteError(r.error === "unavailable" || r.error === "network" ? dict.checkout.errorUnavailable : dict.errors.genericBody);
@@ -141,7 +142,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
       .catch(() => undefined);
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesKey, cart.couponCode, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted]);
+  }, [linesKey, cart.couponCode, cart.batteryDeal, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setF((p) => ({ ...p, [k]: v }));
@@ -219,6 +220,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
           couponCode: cart.couponCode,
           upsell: acceptedUpsell,
           topup: topupAccepted,
+          batteryDeal: !!cart.batteryDeal,
           fulfillment: f.fulfillment,
           customer: { fullName: f.fullName, phone: f.phone },
           address: f.fulfillment === "delivery" ? { provinceCode: f.provinceCode, ward: f.ward, street: f.street } : null,
@@ -260,6 +262,14 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   const pricedByVariant = new Map(quote?.lines.map((l) => [l.variantId, l]) ?? []);
   // The server decides whether the offer actually applied; the button only records the intent.
   const upsellLine = quote?.lines.find((l) => l.upsell) ?? null;
+  // The battery deal's packs, as the server priced them: shown as one row, because to the shopper
+  // it is one thing ("10 viên pin"), however Sapo has to stock it.
+  const batteryLines = quote?.lines.filter((l) => l.bundle) ?? [];
+  const batteryTotal = batteryLines.reduce((s, l) => s + l.lineTotal, 0);
+  const batteryWas = batteryLines.reduce((s, l) => s + (l.compareAtPrice ?? l.unitPrice) * l.quantity, 0);
+  // Offered while the basket earns it and has not taken it. One offer card at a time, so while
+  // this one is up the cross-sell waits.
+  const batteryOffered = !!quote?.batteryDeal.offered && !quote.batteryDeal.applied;
   const shippingLabel: string | number =
     f.fulfillment === "pickup" ? dict.checkout.shippingFree
       : !ship || ship.status === "needs-province" ? dict.checkout.shippingChooseProvince
@@ -430,6 +440,21 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
                 <SummaryLinePrice price={upsellLine.unitPrice} compareAt={upsellLine.compareAtPrice} quantity={upsellLine.quantity} locale={locale} dict={dict} />
               </li>
             ) : null}
+            {batteryLines.length ? (
+              <li className="flex min-w-0 gap-3 rounded-sm bg-surface p-2 text-small" data-testid="battery-line">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{t(dict.cart.batteryLine, { count: BATTERY_DEAL_COUNT })}</span>
+                  <span className="block text-caption text-green">{dict.checkout.batteryBadge}</span>
+                  <button type="button" className="mt-0.5 text-caption text-ink-muted underline underline-offset-4" onClick={() => cartActions.setBatteryDeal(false)} data-testid="battery-remove">
+                    {dict.checkout.batteryRemove}
+                  </button>
+                </span>
+                <span className="shrink-0 text-right">
+                  {batteryWas > batteryTotal ? <s className="block text-caption text-ink-muted">{formatPrice(batteryWas, locale)}</s> : null}
+                  <span className="block font-semibold text-green">{formatPrice(batteryTotal, locale)}</span>
+                </span>
+              </li>
+            ) : null}
           </ul>
 
           {voucher && quote && quote.bulkSavings > 0 ? (
@@ -447,6 +472,22 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
               onApply={() => cartActions.setCoupon(voucher.code)}
               onRemove={() => cartActions.setCoupon(null)}
             />
+          ) : null}
+
+          {batteryOffered && quote ? (
+            <section className="rounded-sm border border-green/35 bg-surface p-4" aria-labelledby="battery-title" data-testid="battery-offer">
+              <h3 id="battery-title" className="text-caption font-semibold uppercase tracking-wide text-green">{dict.checkout.batteryTitle}</h3>
+              <p className="mt-2 text-small">{t(dict.checkout.batteryBody, { count: BATTERY_DEAL_COUNT })}</p>
+              {quote.batteryDeal.regularPrice > quote.batteryDeal.price ? (
+                <p className="mt-2 text-small">
+                  <s className="text-ink-muted">{formatPrice(quote.batteryDeal.regularPrice, locale)}</s>{" "}
+                  <span className="font-semibold text-green">{formatPrice(quote.batteryDeal.price, locale)}</span>
+                </p>
+              ) : null}
+              <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={() => cartActions.setBatteryDeal(true)} data-testid="battery-add">
+                {t(dict.checkout.batteryAdd, { count: BATTERY_DEAL_COUNT, price: formatPrice(quote.batteryDeal.price, locale) })}
+              </Button>
+            </section>
           ) : null}
 
           {quote?.topupOffer ? (
@@ -471,7 +512,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             />
           ) : null}
 
-          {offer && !upsellLine && !quote?.topupOffer ? (
+          {offer && !upsellLine && !quote?.topupOffer && !batteryOffered ? (
             <UpsellCard
               offer={offer}
               locale={locale}

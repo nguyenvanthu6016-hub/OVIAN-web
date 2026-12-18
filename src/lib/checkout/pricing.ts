@@ -3,6 +3,7 @@ import { quoteShipping, type ShippingQuote, type ShippingRuleSet } from "./shipp
 import { isUpsellEligible, upsellUnitPrice, type UpsellQuantity } from "./upsell";
 import { offerLineTotal } from "./quantity-breaks";
 import { topupLineTotal } from "./topup";
+import { BATTERY_DEAL_PACKS, earnsBatteryDeal, isBatteryPackVariant } from "./battery-deal";
 
 export type QuoteChange =
   | { kind: "price"; variantId: string; name: string; from: number; to: number }
@@ -25,6 +26,12 @@ export interface Quote {
   bulkSavings: number;
   /** true when the checkout's "one more for 59.000" offer was accepted and honoured. */
   topupApplied: boolean;
+  /**
+   * The clock's "10 viên pin chỉ 15.000" deal. `offered` when this basket earns it and the packs
+   * are in stock; `applied` when the shopper asked for it and it was added. `regularPrice` is
+   * what the packs cost at the shelf price, for the strike-through.
+   */
+  batteryDeal: { offered: boolean; applied: boolean; price: number; regularPrice: number };
   /** false when the order cannot be placed as-is (empty after changes, or delivery unavailable) */
   orderable: boolean;
 }
@@ -41,6 +48,11 @@ export interface PricingInput {
   upsell?: { variantId: string; quantity: UpsellQuantity } | null;
   /** A "one more for 59.000" offer whose signature the caller has already verified. */
   topup?: { variantId: string } | null;
+  /**
+   * The shopper wants the clock's battery deal. Only a wish: it is honoured when the basket holds
+   * a clock and the packs are in `variants` and in stock, and ignored otherwise.
+   */
+  batteryDeal?: boolean;
 }
 
 /** Pure, deterministic pricing — the single source of truth for totals (server-side). */
@@ -124,7 +136,50 @@ export function priceCart(input: PricingInput): Quote {
     }
   }
 
+  // The clock's battery deal. Decided with the owner on 2026-12-18: one per order, however many
+  // clocks; not offered to a basket that already buys either pack at the shelf price, for the
+  // same reason as the upsell — one line per product, not two prices for it.
+  const earnsDeal = lines.some((l) => !l.upsell && earnsBatteryDeal(l.sku));
+  const packs = BATTERY_DEAL_PACKS.map((p) => ({ pack: p, hit: input.variants.get(p.variantId) }));
+  const packsReady = packs.every(
+    ({ pack, hit }) =>
+      !!hit &&
+      hit.variant.available &&
+      hit.variant.sku.trim().toUpperCase() === pack.sku.toUpperCase() &&
+      (hit.variant.inventoryQuantity === null || hit.variant.inventoryQuantity >= 1),
+  );
+  const packAlreadyBought = lines.some((l) => isBatteryPackVariant(l.variantId));
+  const batteryDeal: Quote["batteryDeal"] = {
+    offered: earnsDeal && packsReady && !packAlreadyBought,
+    applied: false,
+    price: BATTERY_DEAL_PACKS.reduce((s, p) => s + p.price, 0),
+    regularPrice: packsReady ? packs.reduce((s, { hit }) => s + hit!.variant.price, 0) : 0,
+  };
+  if (batteryDeal.offered && input.batteryDeal) {
+    for (const { pack, hit } of packs) {
+      const { product, variant } = hit!;
+      lines.push({
+        variantId: variant.id,
+        productId: product.id,
+        sku: variant.sku,
+        name: product.name.value,
+        // Written into the order sheet beside the name, so whoever packs it knows why a 24.000
+        // pack went out at 8.000.
+        variantTitle: `${variant.title || `${pack.count} viên`}, deal kèm đồng hồ`,
+        quantity: 1,
+        unitPrice: pack.price,
+        ...(variant.price > pack.price ? { compareAtPrice: variant.price } : {}),
+        bundle: true,
+        lineTotal: pack.price,
+      });
+    }
+    batteryDeal.applied = true;
+  }
+  // Already a deal price: neither the voucher nor the delivery threshold is earned on it.
+  const bundleTotal = lines.reduce((s, l) => s + (l.bundle ? l.lineTotal : 0), 0);
+
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
+  const couponBase = subtotal - bundleTotal;
 
   // Decided with the owner on 2026-11-30: a basket already on a quantity offer does not also
   // take the voucher. One discount at a time, and the checkout says so rather than letting the
@@ -137,13 +192,13 @@ export function priceCart(input: PricingInput): Quote {
     const c = input.coupon;
     if (bulkActive) changes.push({ kind: "coupon", code: input.couponCode, reason: "bulk-active" });
     else if (!c) changes.push({ kind: "coupon", code: input.couponCode, reason: "invalid" });
-    else if (subtotal < c.minSubtotal) changes.push({ kind: "coupon", code: c.code, reason: "min-subtotal", minSubtotal: c.minSubtotal });
+    else if (couponBase < c.minSubtotal) changes.push({ kind: "coupon", code: c.code, reason: "min-subtotal", minSubtotal: c.minSubtotal });
     else {
       let discount = 0;
-      if (c.kind === "percentage") discount = Math.floor((subtotal * c.value) / 100);
+      if (c.kind === "percentage") discount = Math.floor((couponBase * c.value) / 100);
       if (c.kind === "fixed") discount = c.value;
       if (c.maxDiscount !== undefined) discount = Math.min(discount, c.maxDiscount);
-      discount = Math.min(discount, subtotal);
+      discount = Math.min(discount, couponBase);
       coupon = { code: c.code, discount, freeShipping: c.kind === "free_shipping" };
     }
   }
@@ -153,13 +208,14 @@ export function priceCart(input: PricingInput): Quote {
   if (input.fulfillment === "pickup") shipping = { status: "pickup", fee: 0 };
   else {
     // The upsell line counts: a shopper who took the second product has two items in the box.
-    const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
-    shipping = quoteShipping(input.shippingRules, input.provinceCode ?? undefined, subtotal - discount, itemCount);
+    // The battery packs do not: the owner decided a clock with the deal still pays delivery.
+    const itemCount = lines.reduce((n, l) => n + (l.bundle ? 0 : l.quantity), 0);
+    shipping = quoteShipping(input.shippingRules, input.provinceCode ?? undefined, couponBase - discount, itemCount);
     if (shipping.status === "ok" && (coupon?.freeShipping || upsell)) shipping = { ...shipping, fee: 0, freeApplied: true };
   }
   const shippingFee = shipping.status === "ok" ? shipping.fee : 0;
   const total = subtotal - discount + shippingFee;
   const orderable = lines.length > 0 && (shipping.status === "ok" || shipping.status === "pickup");
 
-  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, topupApplied, orderable };
+  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, topupApplied, batteryDeal, orderable };
 }

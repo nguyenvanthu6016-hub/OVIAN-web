@@ -8,9 +8,10 @@ import { t } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
 import { cartActions, cartLineTotal, type CartLine } from "@/lib/client/stores";
+import { BATTERY_DEAL_COUNT, BATTERY_DEAL_PRICE } from "@/lib/checkout/battery-deal";
 import { QuantityStepper } from "./quantity";
 
-export function CartLines({ lines, locale, dict, compact, onNavigate }: { lines: CartLine[]; locale: Locale; dict: Pick<Dictionary, "cart" | "product">; compact?: boolean; onNavigate?: () => void }) {
+export function CartLines({ lines, locale, dict, compact, onNavigate, batteryDeal }: { lines: CartLine[]; locale: Locale; dict: Pick<Dictionary, "cart" | "product">; compact?: boolean; onNavigate?: () => void; batteryDeal?: boolean }) {
   return (
     <ul className="divide-y divide-line">
       {lines.map((l) => (
@@ -61,6 +62,20 @@ export function CartLines({ lines, locale, dict, compact, onNavigate }: { lines:
           </div>
         </li>
       ))}
+      {batteryDeal ? (
+        /* The clock's battery deal: not a cart line of its own (the server adds the packs), but
+           shown here so the basket total does not differ from the checkout by 15.000. */
+        <li className="flex items-center gap-4 py-3" data-testid="cart-battery-line">
+          <span className="min-w-0 flex-1">
+            <span className="block text-small font-semibold text-ink">{t(dict.cart.batteryLine, { count: BATTERY_DEAL_COUNT })}</span>
+            <span className="block text-caption text-green">{dict.cart.batteryLineNote}</span>
+          </span>
+          <span className="shrink-0 text-small font-semibold">{formatPrice(BATTERY_DEAL_PRICE, locale)}</span>
+          <button type="button" onClick={() => cartActions.setBatteryDeal(false)} className="h-9 shrink-0 rounded-md px-2 text-caption text-ink-muted underline underline-offset-4 hover:text-danger cursor-pointer">
+            {dict.cart.batteryRemove}
+          </button>
+        </li>
+      ) : null}
     </ul>
   );
 }

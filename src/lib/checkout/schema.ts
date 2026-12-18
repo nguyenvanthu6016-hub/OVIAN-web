@@ -39,6 +39,8 @@ export const quoteRequestSchema = z.object({
   provinceCode: z.enum(provinceCodes).optional().nullable(),
   upsell: acceptedUpsellSchema.optional().nullable(),
   topup: acceptedTopupSchema.optional().nullable(),
+  /** The shopper wants the clock's battery deal. The server decides whether it applies. */
+  batteryDeal: z.boolean().optional().nullable(),
 });
 
 export const upsellRequestSchema = z.object({
@@ -61,6 +63,7 @@ export const orderRequestSchema = z
     couponCode: z.string().trim().max(40).optional().nullable(),
     upsell: acceptedUpsellSchema.optional().nullable(),
     topup: acceptedTopupSchema.optional().nullable(),
+    batteryDeal: z.boolean().optional().nullable(),
     fulfillment: z.enum(["delivery", "pickup"]),
     customer: z.object({
       fullName: z.string().trim().min(2).max(80),
