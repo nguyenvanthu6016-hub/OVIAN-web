@@ -36,7 +36,6 @@ export const provinces = [
   { code: "vinh-long", name: "Vĩnh Long" },
 ] as const;
 
-export type ProvinceCode = (typeof provinces)[number]["code"];
 
 export function provinceName(code: string): string {
   return provinces.find((p) => p.code === code)?.name ?? code;

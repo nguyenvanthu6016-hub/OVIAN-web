@@ -156,6 +156,13 @@ async function fetchAllProducts(): Promise<RawProduct[]> {
   });
 }
 
+/** Which product each variant belongs to, from the cached catalogue. Never a source of price or stock. */
+async function variantOwners(): Promise<Map<string, number>> {
+  const owners = new Map<string, number>();
+  for (const p of await fetchAllProducts()) for (const v of p.variants ?? []) owners.set(String(v.id), p.id);
+  return owners;
+}
+
 /**
  * Category tree: Sapo collections are flat. Convention: alias "phong-khach--ke-va-hop" is a child of "phong-khach".
  * Product membership comes from /collects.json (custom collections). Smart collections: Unverified.
@@ -351,20 +358,37 @@ export const sapoProvider: CommerceProvider = {
     return ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p);
   },
   async getVariantsFresh(variantIds) {
-    // Authoritative: uncached per-product reads.
+    // Authoritative: every price and stock figure returned here comes from an uncached product read.
     const out = new Map<string, { product: Product; variant: Variant }>();
+    const collect = (rp: RawProduct) => {
+      const product = mapProduct(rp, "vi", new Map(), undefined);
+      for (const v of product.variants) if (variantIds.includes(v.id)) out.set(v.id, { product, variant: v });
+    };
+
+    // The cached catalogue is asked one question only: which product a variant belongs to. That
+    // spares a request per variant and a whole round trip, on a request budget Sapo shares between
+    // every shopper (bucket of 40). It is a hint: whatever it gets wrong or lacks is looked up below.
+    const owners = await variantOwners().catch(() => new Map<string, number>());
+    const hinted = [...new Set(variantIds.map((id) => owners.get(id)).filter((pid): pid is number => pid !== undefined))];
+    await Promise.all(
+      hinted.map((pid) =>
+        sapoGet<{ product: RawProduct }>(`/products/${pid}.json`).then(({ product }) => collect(product)).catch((e) => {
+          if (!(e instanceof SapoNotFound)) throw e;
+        }),
+      ),
+    );
+    const unresolved = [...new Set(variantIds)].filter((id) => !out.has(id));
+    if (!unresolved.length) return out;
+
     const variants = await Promise.all(
-      [...new Set(variantIds)].map((id) => sapoGet<{ variant: RawVariant & { product_id: number } }>(`/variants/${encodeURIComponent(id)}.json`).catch((e) => {
+      unresolved.map((id) => sapoGet<{ variant: RawVariant & { product_id: number } }>(`/variants/${encodeURIComponent(id)}.json`).catch((e) => {
         if (e instanceof SapoNotFound) return null;
         throw e;
       })),
     );
     const productIds = [...new Set(variants.filter(Boolean).map((v) => v!.variant.product_id))];
     const products = await Promise.all(productIds.map((pid) => sapoGet<{ product: RawProduct }>(`/products/${pid}.json`)));
-    for (const { product: rp } of products) {
-      const product = mapProduct(rp, "vi", new Map(), undefined);
-      for (const v of product.variants) if (variantIds.includes(v.id)) out.set(v.id, { product, variant: v });
-    }
+    for (const { product } of products) collect(product);
     return out;
   },
   async findCoupon(code): Promise<Coupon | null> {

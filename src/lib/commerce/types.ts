@@ -139,11 +139,6 @@ export interface Review {
 export type FulfillmentMethod = "delivery" | "pickup";
 export type PaymentMethod = "cod" | "cash_at_store";
 
-export interface CartLineInput {
-  variantId: string;
-  quantity: number;
-}
-
 export interface Address {
   fullName: string;
   phone: string;

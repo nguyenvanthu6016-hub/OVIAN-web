@@ -133,8 +133,6 @@ export function mockPage(slug: string, locale: Locale): ContentPage | null {
   };
 }
 
-export const mockPageSlugs = Object.keys(pages);
-
 const posts: { slug: string; date: string; title: [string, string?]; excerpt: [string, string?]; category: [string, string]; body: Bi }[] = [
   {
     slug: "sap-xep-bep-10-m2",

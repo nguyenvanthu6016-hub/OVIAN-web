@@ -11,7 +11,8 @@ export async function GET(req: Request) {
   if (!ids.length) return json({ products: [] });
   try {
     const products = await getCommerce().getProductsByIds(ids, locale);
-    return json({ products });
+    // Shown as cards, which carry no description; it is most of the weight of a product.
+    return json({ products: products.map((p) => ({ ...p, description: null })) });
   } catch (e) {
     return handleError(e, "by-ids");
   }

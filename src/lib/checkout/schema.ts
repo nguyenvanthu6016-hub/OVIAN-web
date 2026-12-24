@@ -99,6 +99,4 @@ export const trackRequestSchema = z.object({
   phone: phoneSchema,
 });
 
-export type UpsellRequest = z.infer<typeof upsellRequestSchema>;
-export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
 export type OrderRequest = z.infer<typeof orderRequestSchema>;
