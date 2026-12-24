@@ -119,6 +119,10 @@ const pages: Record<string, { title: [string, string]; summary?: [string, string
       ],
     },
   },
+  gia: { title: ["Chính sách giá", "Pricing policy"], body: placeholder("Chính sách giá.", "Pricing policy.") },
+  "thanh-toan": { title: ["Chính sách thanh toán", "Payment policy"], body: placeholder("Chính sách thanh toán.", "Payment policy.") },
+  "dieu-kien": { title: ["Điều kiện mua hàng", "Ordering conditions"], body: placeholder("Điều kiện mua hàng.", "Ordering conditions.") },
+  "khieu-nai": { title: ["Tiếp nhận và giải quyết khiếu nại", "Complaints and requests"], body: placeholder("Cách giải quyết khiếu nại.", "How complaints are handled.") },
   "dieu-khoan": { title: ["Điều khoản sử dụng", "Terms and conditions"], body: placeholder("Điều khoản sử dụng sẽ được OVIAN cập nhật trong Sanity.", "Terms and conditions will be added by OVIAN in Sanity.") },
 };
 

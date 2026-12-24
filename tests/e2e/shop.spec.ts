@@ -689,7 +689,7 @@ test("checkout answers the three COD worries @mobile", async ({ page }) => {
 test("the delivery and voucher promises are stated before the shopper commits @mobile", async ({ page }) => {
   // On every page, so a visitor who lands on a product from an ad sees them without scrolling.
   await page.goto("/vi");
-  await expect(page.getByTestId("promo-bar")).toContainText("thanh toán");
+  await expect(page.getByTestId("promo-bar")).toContainText("Đơn từ 100.000 ₫ giảm 10%, tối đa 12.000 ₫");
 
   await page.goto("/vi/products/coc-su-trang-350ml");
   await expect(page.getByTestId("product-promises")).toContainText("Miễn ship từ 2 sản phẩm");

@@ -51,7 +51,10 @@ export function promiseLines(
     const [min, max] = p.deliveryRange;
     out.push(min === max ? t(dict.promo.deliveryOneDay, { days: min }) : t(dict.promo.deliveryDays, { min, max }));
   }
-  if (p.voucherPercent !== null) out.push(t(dict.promo.voucher, { percent: p.voucherPercent }));
+  // The floor and the ceiling travel with the percentage: "10% off" on its own is not the offer.
+  if (p.voucherPercent !== null && p.voucherMinSubtotal !== null && p.voucherMax !== null) {
+    out.push(t(dict.promo.voucher, { percent: p.voucherPercent, min: formatPrice(p.voucherMinSubtotal, locale), max: formatPrice(p.voucherMax, locale) }));
+  }
   if (opts.full && p.returnDays !== null) out.push(t(dict.promo.returns, { days: p.returnDays }));
   return out;
 }

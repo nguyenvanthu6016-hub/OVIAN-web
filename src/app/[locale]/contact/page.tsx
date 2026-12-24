@@ -29,6 +29,8 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
             <dl className="grid grid-cols-[6rem_1fr] gap-3 text-small">
               {settings.contactPhone ? <><dt className="text-ink-muted">{d.pages.phone}</dt><dd><a className="text-green underline underline-offset-4" href={`tel:${settings.contactPhone.replace(/\s/g, "")}`}>{settings.contactPhone}</a></dd></> : null}
               {settings.contactEmail ? <><dt className="text-ink-muted">{d.pages.email}</dt><dd><a className="text-green underline underline-offset-4" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></dd></> : null}
+              {settings.supportHours ? <><dt className="text-ink-muted">{d.pages.supportHours}</dt><dd lang={settings.supportHours.lang}>{settings.supportHours.value}</dd></> : null}
+              {!settings.store && settings.legal?.address ? <><dt className="text-ink-muted">{d.pages.address}</dt><dd lang="vi">{settings.legal.address}</dd></> : null}
             </dl>
           ) : (
             <p className="text-ink-muted">{d.pages.contentMissing}</p>
@@ -45,10 +47,12 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
           ) : null}
           <p className="flex flex-wrap gap-x-5 gap-y-2 text-small">
             <Link href={routes.track(locale)} className="font-semibold text-green underline underline-offset-4">{d.order.track}</Link>
+            <Link href={routes.policy(locale, "khieu-nai")} className="font-semibold text-green underline underline-offset-4">{d.footer.complaints}</Link>
             <Link href={routes.faq(locale)} className="font-semibold text-green underline underline-offset-4">{d.footer.faq}</Link>
           </p>
         </div>
-        <div className="lg:col-span-7"><StoreCard store={settings?.store ?? null} dict={d} /></div>
+        {/* No shop to visit means no card: the "we will confirm the pickup point" note was a promise nobody keeps. */}
+        {settings?.store ? <div className="lg:col-span-7"><StoreCard store={settings.store} dict={d} /></div> : null}
       </div>
     </div>
   );

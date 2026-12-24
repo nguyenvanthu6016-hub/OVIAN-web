@@ -1,6 +1,10 @@
 import type { Locale } from "@/lib/i18n/config";
 
 /** All internal links go through here so locale prefixes stay consistent. */
+/** Every policy page, in the order the footer lists them. */
+export const policySlugs = ["gia", "thanh-toan", "giao-hang", "doi-tra", "dieu-kien", "khieu-nai", "bao-mat", "dieu-khoan"] as const;
+export type PolicySlug = (typeof policySlugs)[number];
+
 export const routes = {
   home: (l: Locale) => `/${l}`,
   products: (l: Locale) => `/${l}/products`,
@@ -21,7 +25,7 @@ export const routes = {
   contact: (l: Locale) => `/${l}/contact`,
   store: (l: Locale) => `/${l}/store`,
   faq: (l: Locale) => `/${l}/faq`,
-  policy: (l: Locale, slug: "giao-hang" | "doi-tra" | "bao-mat" | "dieu-khoan") => `/${l}/policies/${slug}`,
+  policy: (l: Locale, slug: PolicySlug) => `/${l}/policies/${slug}`,
   newArrivals: (l: Locale) => `/${l}/products?sort=newest`,
   onSale: (l: Locale) => `/${l}/products?sale=1`,
 };

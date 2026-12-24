@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getCommerce } from "@/lib/commerce";
 import { getContent } from "@/lib/cms";
+import { policySlugs } from "@/lib/routes";
 import { siteUrl } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -23,7 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return out;
   };
 
-  const staticPaths = ["/about", "/journal", "/contact", "/store", "/faq", "/policies/giao-hang", "/policies/doi-tra", "/policies/bao-mat", "/policies/dieu-khoan"];
+  const staticPaths = ["/about", "/journal", "/contact", "/store", "/faq", ...policySlugs.map((s) => `/policies/${s}`)];
   const urls = staticPaths.flatMap((p) => entry(p));
 
   try {

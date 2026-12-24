@@ -2,8 +2,8 @@ import { ChromeLink as Link } from "@/components/ui/chrome-link";
 import { getCommerce, commerceMode, type Category } from "@/lib/commerce";
 import { getContent } from "@/lib/cms";
 import type { Locale } from "@/lib/i18n/config";
-import { getDictionary, t } from "@/lib/i18n/dictionaries";
-import { routes } from "@/lib/routes";
+import { getDictionary, t, type Dictionary } from "@/lib/i18n/dictionaries";
+import { routes, type PolicySlug } from "@/lib/routes";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { HeaderClient, type NavSections, type NavSpace } from "./header-client";
 import { Logo } from "./logo";
@@ -58,6 +58,16 @@ export async function SiteHeader({ locale }: { locale: Locale }) {
   );
 }
 
+const policyLinks = (dict: Dictionary): [PolicySlug, string][] => [
+  ["gia", dict.footer.pricePolicy],
+  ["thanh-toan", dict.footer.paymentPolicy],
+  ["giao-hang", dict.footer.deliveryShort],
+  ["doi-tra", dict.footer.returnPolicy],
+  ["dieu-kien", dict.footer.conditions],
+  ["bao-mat", dict.footer.privacy],
+  ["dieu-khoan", dict.footer.terms],
+];
+
 export async function SiteFooter({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const [spaces, settings] = await Promise.all([getSpacesSafe(locale), getContent().siteSettings(locale).catch(() => null)]);
@@ -66,7 +76,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
   return (
     <footer className="mt-24 bg-green text-on-green">
       <div className="container-page page-x grid gap-10 py-14 md:grid-cols-12">
-        <div className="md:col-span-4">
+        <div className="md:col-span-3">
           <Logo variant="yellow" width={120} alt="OVIAN" />
           <p className="mt-3 max-w-xs text-body text-yellow">{dict.meta.slogan}</p>
           <p className="mt-4 max-w-xs text-small text-on-green/80">{dict.footer.payment}</p>
@@ -82,7 +92,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             </p>
           ) : null}
         </div>
-        <nav aria-label={dict.footer.shop} className="md:col-span-3">
+        <nav aria-label={dict.footer.shop} className="md:col-span-2">
           <h2 className="mb-3 text-small font-semibold text-on-green">{dict.footer.shop}</h2>
           <ul className={col}>
             {spaces.map((s) => (
@@ -91,13 +101,21 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             <li><Link href={routes.products(locale)} className={link}>{dict.common.allProducts}</Link></li>
           </ul>
         </nav>
-        <nav aria-label={dict.footer.help} className="md:col-span-3">
+        <nav aria-label={dict.footer.help} className="md:col-span-2">
           <h2 className="mb-3 text-small font-semibold text-on-green">{dict.footer.help}</h2>
           <ul className={col}>
             <li><Link href={routes.track(locale)} className={link}>{dict.footer.trackOrder}</Link></li>
-            <li><Link href={routes.policy(locale, "giao-hang")} className={link}>{dict.footer.shippingPolicy}</Link></li>
-            <li><Link href={routes.policy(locale, "doi-tra")} className={link}>{dict.footer.returnPolicy}</Link></li>
+            <li><Link href={routes.policy(locale, "khieu-nai")} className={link}>{dict.footer.complaints}</Link></li>
             <li><Link href={routes.faq(locale)} className={link}>{dict.footer.faq}</Link></li>
+          </ul>
+        </nav>
+        {/* Decree 248/2026 (Article 17.1.a): every policy linked, and set apart, from the main screen. */}
+        <nav aria-label={dict.footer.policies} className="md:col-span-3">
+          <h2 className="mb-3 text-small font-semibold text-on-green">{dict.footer.policies}</h2>
+          <ul className={col}>
+            {policyLinks(dict).map(([slug, label]) => (
+              <li key={slug}><Link href={routes.policy(locale, slug)} className={link}>{label}</Link></li>
+            ))}
           </ul>
         </nav>
         <nav aria-label={dict.footer.company} className="md:col-span-2">
@@ -121,8 +139,6 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             ) : null}
           </div>
           <ul className="flex flex-wrap gap-4">
-            <li><Link href={routes.policy(locale, "bao-mat")} className={link}>{dict.footer.privacy}</Link></li>
-            <li><Link href={routes.policy(locale, "dieu-khoan")} className={link}>{dict.footer.terms}</Link></li>
             {settings?.social.map((s) => <li key={s.url}><a href={s.url} rel="noopener noreferrer" className={link}>{s.label}</a></li>)}
           </ul>
         </div>

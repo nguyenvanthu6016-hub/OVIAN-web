@@ -195,7 +195,7 @@ test.describe("agent-readable surface", () => {
     expect(res.headers()["content-type"]).toContain("text/plain");
     const body = await res.text();
     expect(body).toContain("0909651935");
-    expect(body).toContain("Hộ kinh doanh OVIAN");
+    expect(body).toContain("Hộ kinh doanh Nguyễn Văn Thụ");
     expect(body).toContain("/vi/policies/doi-tra");
     // Real prices from the live catalogue, not a static blurb.
     expect(body).toMatch(/— [\d.]+ đ/);
@@ -270,7 +270,7 @@ test.describe("agent-readable surface", () => {
 
   test("the legal pages the audit asked for are linked from the home page", async ({ page }) => {
     await page.goto("/vi");
-    for (const slug of ["dieu-khoan", "bao-mat", "doi-tra", "giao-hang"]) {
+    for (const slug of ["gia", "thanh-toan", "giao-hang", "doi-tra", "dieu-kien", "khieu-nai", "bao-mat", "dieu-khoan"]) {
       await expect(page.locator(`a[href="/vi/policies/${slug}"]`).first()).toBeAttached();
     }
     await expect(page.locator('a[href="/vi/about"]').first()).toBeAttached();
