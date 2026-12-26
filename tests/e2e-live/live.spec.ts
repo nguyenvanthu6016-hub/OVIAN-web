@@ -64,13 +64,14 @@ test("sale filter lists discounted products", async ({ page }) => {
 
 test("server quote uses the live Sapo price, not the browser's", async ({ request }) => {
   const res = await request.post("/api/checkout/quote", {
-    data: { lines: [{ variantId: SALE_PRODUCT.variantId, quantity: 2, unitPrice: 1 }], couponCode: null, fulfillment: "delivery", provinceCode: null },
+    data: { lines: [{ variantId: SALE_PRODUCT.variantId, quantity: 1, unitPrice: 1 }], couponCode: null, fulfillment: "delivery", provinceCode: null },
   });
   expect(res.ok()).toBeTruthy();
   const { quote } = await res.json();
   const unit = Number(SALE_PRODUCT.price.replace(/\./g, ""));
   expect(quote.lines[0].unitPrice).toBe(unit);
-  expect(quote.total).toBe(unit * 2);
+  // One, because two or more of this lamp earn the quantity offer.
+  expect(quote.total).toBe(unit);
   expect(quote.shippingFee).toBe(0); // province not chosen yet
   expect(quote.shipping.status).toBe("needs-province");
 });
