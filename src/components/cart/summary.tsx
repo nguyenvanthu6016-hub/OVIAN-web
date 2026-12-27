@@ -4,13 +4,15 @@ import { formatPrice } from "@/lib/i18n/format";
 
 /** Order totals block shared by cart and checkout. `shipping` is a pre-formatted label or amount. */
 export function TotalsList({
-  locale, dict, subtotal, discount, couponCode, shipping, shippingListPrice, total,
+  locale, dict, subtotal, discount, couponCode, discountNote, shipping, shippingListPrice, total,
 }: {
   locale: Locale;
   dict: Pick<Dictionary, "cart">;
   subtotal: number;
   discount: number;
   couponCode?: string | null;
+  /** What the discount is for, when it is an offer and not a code the shopper used. */
+  discountNote?: string | null;
   shipping: number | string;
   /** Shown struck through next to `shipping` when the customer is paying less than this. */
   shippingListPrice?: number | null;
@@ -24,7 +26,7 @@ export function TotalsList({
       </div>
       {discount > 0 ? (
         <div className="flex justify-between gap-4">
-          <dt className="text-ink-muted">{dict.cart.discount}{couponCode ? ` (${couponCode})` : ""}</dt>
+          <dt className="text-ink-muted">{dict.cart.discount}{couponCode || discountNote ? ` (${couponCode || discountNote})` : ""}</dt>
           <dd className="text-green" data-testid="discount">−{formatPrice(discount, locale)}</dd>
         </div>
       ) : null}

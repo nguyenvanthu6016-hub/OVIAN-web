@@ -8,6 +8,7 @@ import { beginCheckout, finishCheckout, PENDING_STALE_MS, releaseCheckout } from
 import type { QuoteWithOffers } from "./quote";
 import { storePickupEnabled } from "./fulfillment";
 import { buildQuote } from "./quote";
+import { NET_PAIR_CODE } from "./net-deal";
 import type { OrderRequest } from "./schema";
 
 export type PlaceOrderResult =
@@ -63,8 +64,11 @@ export function fingerprint(req: OrderRequest): string {
   const upsell = req.upsell ? `${req.upsell.variantId}x${req.upsell.quantity}` : "";
   // Likewise the battery deal: it adds two lines and 15.000.
   const battery = req.batteryDeal ? "battery" : "";
+  // And the lamp that goes with a net. Appended only when taken, so every other fingerprint is
+  // what it was before the offer existed.
+  const lamp = req.netLamp ? ["lamp"] : [];
   return createHash("sha256")
-    .update([lines, upsell, battery, req.fulfillment, req.couponCode ?? "", req.address?.provinceCode ?? "", req.customer.phone].join("|"))
+    .update([lines, upsell, battery, req.fulfillment, req.couponCode ?? "", req.address?.provinceCode ?? "", req.customer.phone, ...lamp].join("|"))
     .digest("hex")
     .slice(0, 32);
 }
@@ -113,6 +117,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
       upsell: req.upsell,
       topup: req.topup,
       batteryDeal: req.batteryDeal,
+      netLamp: req.netLamp,
     });
   } catch (e) {
     await releaseCheckout(req.checkoutId);
@@ -150,7 +155,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
           : null,
       pickupStoreId: settings?.store?.id ?? null,
       note: req.note,
-      couponCode: quote.coupon?.code ?? null,
+      couponCode: quote.coupon?.code ?? (quote.netDiscount > 0 ? NET_PAIR_CODE : null),
       subtotal: quote.subtotal,
       discount: quote.discount,
       shippingFee: quote.shippingFee,

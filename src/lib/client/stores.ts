@@ -1,6 +1,7 @@
 "use client";
 import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
 import { BATTERY_DEAL_PRICE, basketEarnsBatteryDeal } from "@/lib/checkout/battery-deal";
+import { netPairDiscount } from "@/lib/checkout/net-deal";
 
 import { useSyncExternalStore } from "react";
 
@@ -143,6 +144,9 @@ export const cartCount = (s: CartState) => s.lines.reduce((n, l) => n + l.quanti
 export const cartLineTotal = (l: CartLine) => offerLineTotal(l.sku, l.quantity, l.price) ?? l.quantity * l.price;
 /** The battery deal is in this basket: asked for, and there is a clock for it to go with. */
 export const cartHasBatteryDeal = (s: CartState) => !!s.batteryDeal && basketEarnsBatteryDeal(s.lines);
+/** "Mua 2 màn giảm 20.000": shown on its own row, as the checkout does. */
+export const cartNetDiscount = (s: CartState) => netPairDiscount(s.lines);
+/** Before `cartNetDiscount`, matching the subtotal of the server's quote. */
 export const cartSubtotal = (s: CartState) =>
   s.lines.reduce((n, l) => n + cartLineTotal(l), 0) + (cartHasBatteryDeal(s) ? BATTERY_DEAL_PRICE : 0);
 

@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
-import { cartDrawer, cartHasBatteryDeal, cartSubtotal, useCart, useCartDrawerOpen } from "@/lib/client/stores";
+import { cartDrawer, cartHasBatteryDeal, cartNetDiscount, cartSubtotal, useCart, useCartDrawerOpen } from "@/lib/client/stores";
 import { Drawer } from "@/components/ui/drawer";
 import { ButtonLink } from "@/components/ui/primitives";
 import { CartLines } from "./cart-lines";
@@ -13,6 +13,7 @@ export function CartDrawer({ locale, dict }: { locale: Locale; dict: Pick<Dictio
   const open = useCartDrawerOpen();
   const cart = useCart();
   const close = () => cartDrawer.close();
+  const netDiscount = cartNetDiscount(cart);
   return (
     <Drawer
       id="cart-drawer"
@@ -23,9 +24,15 @@ export function CartDrawer({ locale, dict }: { locale: Locale; dict: Pick<Dictio
       footer={
         cart.lines.length ? (
           <div className="space-y-3">
+            {netDiscount > 0 ? (
+              <div className="flex items-baseline justify-between text-small" data-testid="drawer-net-discount">
+                <span className="text-ink-muted">{dict.cart.netDiscount}</span>
+                <span className="text-green">−{formatPrice(netDiscount, locale)}</span>
+              </div>
+            ) : null}
             <div className="flex items-baseline justify-between">
               <span className="text-small text-ink-muted">{dict.cart.subtotal}</span>
-              <span className="text-subheading text-ink">{formatPrice(cartSubtotal(cart), locale)}</span>
+              <span className="text-subheading text-ink">{formatPrice(cartSubtotal(cart) - netDiscount, locale)}</span>
             </div>
             <p className="text-caption text-ink-muted">{dict.cart.shipping}: {dict.cart.shippingAtCheckout}</p>
             <div className="grid grid-cols-2 gap-2">

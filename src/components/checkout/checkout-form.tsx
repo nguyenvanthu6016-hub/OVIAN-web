@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t, formatPrice } from "@/lib/i18n/format";
 import { offerLineTotal } from "@/lib/checkout/quantity-breaks";
+import { NET_LAMP, netPairDiscount } from "@/lib/checkout/net-deal";
 import { routes } from "@/lib/routes";
 import { cartActions, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote, fetchUpsellOffer } from "@/lib/client/quote";
@@ -78,6 +79,8 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [offer, setOffer] = useState<UpsellOffer | null>(null);
   const [upsellTaken, setUpsellTaken] = useState(false);
+  /** The lamp at 89.000 that goes with a net. The server decides whether this basket earns it. */
+  const [lampTaken, setLampTaken] = useState(false);
   /**
    * The "one more for 59.000" offer, once accepted. Held rather than recomputed: the quote stops
    * offering it the moment the quantity goes up, so the token has to outlive the card.
@@ -103,7 +106,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     if (!hydrated || reportedCheckout.current || !cart.lines.length) return;
     reportedCheckout.current = true;
     track("InitiateCheckout", {
-      value: cart.lines.reduce((s, l) => s + (offerLineTotal(l.sku, l.quantity, l.price) ?? l.price * l.quantity), 0),
+      value: cart.lines.reduce((s, l) => s + (offerLineTotal(l.sku, l.quantity, l.price) ?? l.price * l.quantity), 0) - netPairDiscount(cart.lines),
       currency: "VND",
       content_ids: cart.lines.map((l) => l.variantId),
       content_type: "product",
@@ -133,7 +136,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   useEffect(() => {
     if (!cart.lines.length) return;
     const ctrl = new AbortController();
-    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell, topup: topupAccepted, batteryDeal: !!cart.batteryDeal }, ctrl.signal)
+    fetchQuote({ lines: cart.lines, couponCode: cart.couponCode, fulfillment: f.fulfillment, provinceCode: province || null, upsell: acceptedUpsell, topup: topupAccepted, batteryDeal: !!cart.batteryDeal, netLamp: lampTaken }, ctrl.signal)
       .then((r) => {
         if (r.ok) { setQuote(r.quote); setQuoteError(null); }
         else setQuoteError(r.error === "unavailable" || r.error === "network" ? dict.checkout.errorUnavailable : dict.errors.genericBody);
@@ -141,7 +144,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
       .catch(() => undefined);
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesKey, cart.couponCode, cart.batteryDeal, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted]);
+  }, [linesKey, cart.couponCode, cart.batteryDeal, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted, lampTaken]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setF((p) => ({ ...p, [k]: v }));
@@ -220,6 +223,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
           upsell: acceptedUpsell,
           topup: topupAccepted,
           batteryDeal: !!cart.batteryDeal,
+          netLamp: lampTaken,
           fulfillment: f.fulfillment,
           customer: { fullName: f.fullName, phone: f.phone },
           address: f.fulfillment === "delivery" ? { provinceCode: f.provinceCode, ward: f.ward, street: f.street } : null,
@@ -269,6 +273,10 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
   // Offered while the basket earns it and has not taken it. One offer card at a time, so while
   // this one is up the cross-sell waits.
   const batteryOffered = !!quote?.batteryDeal.offered && !quote.batteryDeal.applied;
+  const lampLine = quote?.lines.find((l) => l.netLamp) ?? null;
+  const lampOffered = !!quote?.netLamp.offered && !quote.netLamp.applied;
+  // The cross-sell waits while a deal card is up, and never offers the lamp again at another price.
+  const upsellWaits = !!quote?.topupOffer || batteryOffered || lampOffered || (!!lampLine && offer?.variantId === NET_LAMP.variantId);
   const shippingLabel: string | number =
     f.fulfillment === "pickup" ? dict.checkout.shippingFree
       : !ship || ship.status === "needs-province" ? dict.checkout.shippingChooseProvince
@@ -454,9 +462,24 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
                 </span>
               </li>
             ) : null}
+            {lampLine ? (
+              <li className="flex min-w-0 gap-3 rounded-sm bg-surface p-2 text-small" data-testid="net-lamp-line">
+                {quote?.netLampProduct?.image ? (
+                  <Image src={quote.netLampProduct.image.url} alt="" width={56} height={56} unoptimized={quote.netLampProduct.image.url.endsWith(".svg")} className="size-14 shrink-0 rounded-sm object-cover" />
+                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{lampLine.name}</span>
+                  <span className="block text-caption text-green">{[dict.checkout.netLampBadge, `× ${lampLine.quantity}`].join(" · ")}</span>
+                  <button type="button" className="mt-0.5 text-caption text-ink-muted underline underline-offset-4" onClick={() => setLampTaken(false)} data-testid="net-lamp-remove">
+                    {dict.checkout.netLampRemove}
+                  </button>
+                </span>
+                <SummaryLinePrice price={lampLine.unitPrice} compareAt={lampLine.compareAtPrice} quantity={lampLine.quantity} locale={locale} dict={dict} />
+              </li>
+            ) : null}
           </ul>
 
-          {voucher && quote && quote.bulkSavings > 0 ? (
+          {voucher && quote && (quote.bulkSavings > 0 || quote.netDiscount > 0) ? (
             <p className="rounded-sm border border-yellow bg-surface px-4 py-3 text-small text-ink-muted" data-testid="voucher-superseded">
               {dict.checkout.voucherSuperseded}
             </p>
@@ -489,6 +512,28 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             </section>
           ) : null}
 
+          {lampOffered && quote?.netLampProduct ? (
+            <NetLampCard
+              product={quote.netLampProduct}
+              price={quote.netLamp.price}
+              regularPrice={quote.netLamp.regularPrice}
+              // Said before a province is chosen too, but not to an order that already ships free.
+              earnsFreeShipping={quote.netLamp.shipsFree && !(ship?.status === "ok" && ship.fee === 0) && f.fulfillment === "delivery"}
+              locale={locale}
+              dict={dict}
+              onAdd={() => {
+                setLampTaken(true);
+                track("AddToCart", {
+                  value: quote.netLamp.price,
+                  currency: "VND",
+                  content_ids: [NET_LAMP.variantId],
+                  content_type: "product",
+                  num_items: 1,
+                });
+              }}
+            />
+          ) : null}
+
           {quote?.topupOffer ? (
             <TopupCard
               offer={quote.topupOffer}
@@ -511,7 +556,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
             />
           ) : null}
 
-          {offer && !upsellLine && !quote?.topupOffer && !batteryOffered ? (
+          {offer && !upsellLine && !upsellWaits ? (
             <UpsellCard
               offer={offer}
               locale={locale}
@@ -554,6 +599,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
               subtotal={quote.subtotal}
               discount={quote.discount}
               couponCode={quote.coupon?.code}
+              discountNote={quote.netDiscount > 0 ? dict.cart.netDiscountNote : null}
               shipping={shippingLabel}
               shippingListPrice={ship?.status === "ok" && ship.listFee > ship.fee ? ship.listFee : null}
               total={quote.total}
@@ -756,6 +802,31 @@ function TopupCard({ offer, locale, dict, onAdd }: { offer: TopupOffer; locale: 
       </p>
       <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={onAdd} data-testid="topup-add">
         {dict.checkout.topupAdd}
+      </Button>
+    </section>
+  );
+}
+
+/** The lamp a net buyer can add for 89.000, struck through against what it sells for alone. */
+function NetLampCard({ product, price, regularPrice, earnsFreeShipping, locale, dict, onAdd }: { product: { name: string; image: { url: string } | null }; price: number; regularPrice: number; earnsFreeShipping: boolean; locale: Locale; dict: Pick<D, "checkout">; onAdd: () => void }) {
+  return (
+    <section className="rounded-sm border border-green/35 bg-surface p-4" aria-labelledby="net-lamp-title" data-testid="net-lamp-offer">
+      <h3 id="net-lamp-title" className="text-caption font-semibold uppercase tracking-wide text-green">{dict.checkout.netLampTitle}</h3>
+      <div className="mt-3 flex gap-3">
+        {product.image ? (
+          <Image src={product.image.url} alt="" width={72} height={72} unoptimized={product.image.url.endsWith(".svg")} className="size-18 shrink-0 rounded-sm object-cover" />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-small font-medium">{product.name}</p>
+          <p className="mt-1 flex flex-wrap items-baseline gap-2">
+            <s className="text-caption text-ink-muted">{formatPrice(regularPrice, locale)}</s>
+            <span className="text-subheading font-semibold text-green">{formatPrice(price, locale)}</span>
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-caption text-ink-muted">{earnsFreeShipping ? dict.checkout.netLampBodyShip : dict.checkout.netLampBody}</p>
+      <Button size="sm" variant="secondary" className="mt-3 w-full" onClick={onAdd} data-testid="net-lamp-add">
+        {t(dict.checkout.netLampAdd, { price: formatPrice(price, locale) })}
       </Button>
     </section>
   );

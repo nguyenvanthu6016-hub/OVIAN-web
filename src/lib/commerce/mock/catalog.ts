@@ -155,6 +155,38 @@ export const mockProducts: MockProduct[] = [
     tags: [], createdAt: "2026-06-01",
   },
   {
+    // Real SKU shapes and the lamp's live Sapo id, so the net promotion is exercised as it ships.
+    // No sale price on any of the three, for the same reason as the clock.
+    id: "p-1096", handle: "man-ngu-mau-1-be", vi: "Màn ngủ mẫu 1 bề", en: "Sample mosquito net, one side",
+    summaryVi: "Sản phẩm mẫu để thử ưu đãi mua 2 màn.", summaryEn: "Sample product for the net offer.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-work"], shape: "box", tones: ["ivory", "stone"], options: [color],
+    variants: [
+      { id: "v-1096-1", sku: "Q1BM6TR", options: { color: "Trắng" }, price: 137000, stock: 40, tone: "ivory" },
+      { id: "v-1096-2", sku: "Q1BM6B", options: { color: "Xanh" }, price: 137000, stock: 20, tone: "stone" },
+    ],
+    material: C("Vải lưới", "Mesh"), dimensions: "160 × 200 cm",
+    tags: ["color:trang"], createdAt: "2026-06-01",
+  },
+  {
+    id: "p-1095", handle: "man-ngu-mau-3-be", vi: "Màn ngủ mẫu 3 bề", en: "Sample mosquito net, three sides",
+    summaryVi: "Sản phẩm mẫu để thử ưu đãi mua 2 màn.", summaryEn: "Sample product for the net offer.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-work"], shape: "box", tones: ["ivory"], options: [],
+    variants: [{ id: "v-1095-1", sku: "C3BM8TR", options: {}, price: 175000, stock: 40, tone: "ivory" }],
+    material: C("Vải lưới", "Mesh"), dimensions: "180 × 200 cm",
+    tags: ["color:trang"], createdAt: "2026-06-01",
+  },
+  {
+    id: "p-1094", handle: "den-cam-ngu-mau", vi: "Đèn cắm ngủ mẫu", en: "Sample plug-in night light",
+    summaryVi: "Sản phẩm mẫu cho ưu đãi kèm màn.", summaryEn: "Sample product for the net offer.",
+    descVi: "Sản phẩm mẫu, không bán.", descEn: "Sample product, not for sale.",
+    categories: ["c-work"], shape: "lamp", tones: ["ivory"], options: [],
+    variants: [{ id: "216296538", sku: "DEN-ST-LN02", options: {}, price: 112000, stock: 50, tone: "ivory" }],
+    material: C("Nhựa", "Plastic"), dimensions: "6 × 6 cm",
+    tags: ["color:trang"], createdAt: "2026-06-01",
+  },
+  {
     id: "p-1004", handle: "chau-gom-men-mo", vi: "Chậu gốm men mờ", en: "Matte glazed ceramic pot",
     summaryVi: "Có lỗ thoát nước và đĩa lót.", summaryEn: "With a drainage hole and saucer.",
     descVi: "Gốm Bát Tràng nung 1.200 °C, men mờ. Kèm đĩa lót cùng màu.",

@@ -1013,3 +1013,97 @@ test.describe("the clock's battery deal", () => {
     await expect(page.getByTestId("total")).toHaveText(/309\.000/); // 2 × 147.000 + 15.000
   });
 });
+
+/**
+ * The net promotion agreed with the owner on 2026-12-27: 20.000 off from two nets, and the
+ * light-sensor lamp for 89.000 with one. Sample delivery to Hà Nội is 25.000, free from two items.
+ */
+test.describe("the mosquito-net promotion", () => {
+  const NET = "man-ngu-mau-1-be";
+  const events = (page: Page, name: string) =>
+    page.evaluate((n) => ((window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue ?? []).filter((a) => String(a[1]) === n).map((a) => a[2] as { value?: number; content_ids?: string[] }), name);
+
+  test("two different nets are 20.000 cheaper from basket to order, and Meta is told the same @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    await page.goto(`/vi/products/${NET}`);
+    const ladder = page.getByTestId("bulk-offer");
+    await expect(ladder).toContainText("Mua 2 cái");
+    await expect(ladder).toContainText("254.000");
+    await expect(ladder).not.toContainText("Khách hay chọn nhất");
+    await expect(page.getByTestId("net-mix-note")).toBeVisible();
+
+    await addToCart(page, NET);
+    await expect(page.getByTestId("drawer-net-discount")).toHaveCount(0);
+    await addToCart(page, "man-ngu-mau-3-be");
+    await expect(page.getByTestId("drawer-net-discount")).toContainText("20.000");
+    await expect(page.locator("#cart-drawer")).toContainText("292.000"); // 137.000 + 175.000 − 20.000
+
+    await page.goto("/vi/cart");
+    await expect(page.getByTestId("discount")).toHaveText(/20\.000/);
+    await expect(page.getByTestId("total")).toHaveText(/292\.000/);
+
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("discount")).toHaveText(/20\.000/);
+    await expect(page.getByTestId("shipping")).toHaveText(/Miễn phí/);
+    await expect(page.getByTestId("total")).toHaveText(/292\.000/);
+    await expect(page.getByTestId("voucher-superseded")).toBeVisible();
+    await expect.poll(async () => (await events(page, "InitiateCheckout")).map((e) => e.value)).toEqual([292_000]);
+
+    await placeOrder(page);
+    await expectOrderConfirmed(page);
+    await expect(page.locator("main")).toContainText("292.000");
+    await expect.poll(async () => (await events(page, "Purchase")).map((e) => e.value)).toEqual([292_000]);
+  });
+
+  test("adding two at once reports the discounted value @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    await page.goto(`/vi/products/${NET}`);
+    await page.getByRole("button", { name: "Tăng số lượng" }).first().click();
+    await page.getByTestId("add-to-cart").click();
+    await expect.poll(async () => (await events(page, "AddToCart")).map((e) => e.value)).toEqual([254_000]);
+  });
+
+  test("one net is offered the lamp for 89.000, which ships the order free and can be removed @mobile", async ({ page }) => {
+    await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+    await addToCart(page, NET);
+    await page.goto("/vi/checkout");
+    await fillContact(page);
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("total")).toHaveText(/162\.000/); // 137.000 + 25.000
+
+    const offer = page.getByTestId("net-lamp-offer");
+    await expect(offer).toContainText("89.000");
+    await expect(offer).toContainText("112.000");
+    await expect(offer).toContainText("miễn phí ship");
+    await expect(page.getByTestId("upsell-offer")).toHaveCount(0);
+
+    await page.getByTestId("net-lamp-add").click();
+    await expect(page.getByTestId("net-lamp-line")).toContainText("89.000");
+    await expect(page.getByTestId("shipping")).toHaveText(/Miễn phí/);
+    await expect(page.getByTestId("total")).toHaveText(/226\.000/);
+    await expect(offer).toHaveCount(0);
+    await expect.poll(async () => (await events(page, "AddToCart")).at(-1)).toMatchObject({ value: 89_000, content_ids: ["216296538"] });
+
+    await page.getByTestId("net-lamp-remove").click();
+    await expect(page.getByTestId("total")).toHaveText(/162\.000/);
+    await page.getByTestId("net-lamp-add").click();
+    await expect(page.getByTestId("total")).toHaveText(/226\.000/);
+
+    await placeOrder(page);
+    await expectOrderConfirmed(page);
+    await expect(page.locator("main")).toContainText("deal kèm màn");
+    await expect(page.locator("main")).toContainText("226.000");
+    await expect.poll(async () => (await events(page, "Purchase")).map((e) => e.value)).toEqual([226_000]);
+  });
+
+  test("nothing changes for a basket without a net @mobile", async ({ page }) => {
+    await addToCart(page, "coc-su-trang-350ml");
+    await page.goto("/vi/checkout");
+    await fillDelivery(page, "ha-noi");
+    await expect(page.getByTestId("total")).toBeVisible();
+    await expect(page.getByTestId("net-lamp-offer")).toHaveCount(0);
+    await expect(page.getByTestId("discount")).toHaveCount(0);
+  });
+});

@@ -11,6 +11,7 @@ import { routes } from "@/lib/routes";
 import { track } from "@/lib/analytics/pixel";
 import { offerLineTotal, offerTable } from "@/lib/checkout/quantity-breaks";
 import { BATTERY_DEAL_COUNT, BATTERY_DEAL_PRICE, earnsBatteryDeal } from "@/lib/checkout/battery-deal";
+import { isDealNet, netOfferTable, netPairDiscount } from "@/lib/checkout/net-deal";
 import type { CertificateCard } from "@/lib/product/certificates";
 
 import { QuantityStepper } from "@/components/cart/quantity";
@@ -111,8 +112,9 @@ export function ProductPurchase({
    * The quantity ladder, delivery included, because a shopper comparing one against two is really
    * comparing what they pay — and two is where delivery stops being charged.
    */
+  const netHere = isDealNet(variant?.sku);
   const bulkRows: BulkOffer[] = variant
-    ? offerTable(variant.sku, variant.price).map((r) => {
+    ? (netHere ? netOfferTable(variant.sku, variant.price) : offerTable(variant.sku, variant.price)).map((r) => {
         const free = freeFromItems !== null && r.quantity >= freeFromItems;
         const shipping = free ? 0 : (shipFee ?? 0);
         return { ...r, shipping, payable: r.total + shipping };
@@ -140,7 +142,8 @@ export function ProductPurchase({
     if (!variant || !available) return;
     // The quantity offer is applied by the server, so the value Meta is told has to be the one
     // the shopper will be charged, not the shelf price multiplied out.
-    const value = offerLineTotal(variant.sku, qty, variant.price) ?? variant.price * qty;
+    const value =
+      (offerLineTotal(variant.sku, qty, variant.price) ?? variant.price * qty) - netPairDiscount([{ sku: variant.sku, quantity: qty }]);
     track("AddToCart", {
       value,
       currency: "VND",
@@ -242,7 +245,8 @@ export function ProductPurchase({
                 // Marks the rung with the deepest saving -- that, and only that, is what this
                 // computes. The owner chose wording about how often it is chosen (2026-12-05);
                 // nothing here counts orders, so do not read the badge as a measurement.
-                const best = r.saving > 0 && r.saving === Math.max(...bulkRows.map((x) => x.saving));
+                // Not on the nets: that wording was agreed for the lamps only.
+                const best = !netHere && r.saving > 0 && r.saving === Math.max(...bulkRows.map((x) => x.saving));
                 return (
                   <li key={r.quantity} className={cx("flex items-center gap-3 px-3 py-2.5", best && "bg-surface-alt")}>
                     <span className="min-w-0 flex-1">
@@ -270,6 +274,7 @@ export function ProductPurchase({
               })}
             </ul>
           ) : null}
+          {netHere ? <p className="mt-2 text-caption text-ink-muted" data-testid="net-mix-note">{dict.product.netMixNote}</p> : null}
 
           {batteryDealHere && available ? (
             <label

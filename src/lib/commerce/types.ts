@@ -176,6 +176,8 @@ export interface OrderLine {
    * 10 batteries for 15.000). `unitPrice` is the deal price; `compareAtPrice` the shelf price.
    */
   bundle?: true;
+  /** true on the lamp sold at 89.000 to a basket holding a net. Counts as a product for delivery. */
+  netLamp?: true;
   /** true when the quantity earned a discount; see `bulkDiscount` for how much. */
   bulk?: true;
   /** The shop's ordinary price for one, kept so the saving can be shown. */

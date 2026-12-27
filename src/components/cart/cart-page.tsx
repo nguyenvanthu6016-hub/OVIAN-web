@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
-import { cartActions, cartHasBatteryDeal, cartSubtotal, useCart } from "@/lib/client/stores";
+import { cartActions, cartHasBatteryDeal, cartNetDiscount, cartSubtotal, useCart } from "@/lib/client/stores";
 import { describeChange, fetchQuote } from "@/lib/client/quote";
 import { useHydrated } from "@/lib/client/use-hydrated";
 import { Button, ButtonLink, EmptyState, Notice, cx, inputClass } from "@/components/ui/primitives";
@@ -106,10 +106,11 @@ export function CartPageClient({ locale, dict, promises = [] }: { locale: Locale
             locale={locale}
             dict={dict}
             subtotal={quote?.subtotal ?? cartSubtotal(cart)}
-            discount={quote?.discount ?? 0}
+            discount={quote?.discount ?? cartNetDiscount(cart)}
             couponCode={quote?.coupon?.code}
+            discountNote={(quote?.netDiscount ?? cartNetDiscount(cart)) > 0 ? dict.cart.netDiscountNote : null}
             shipping={dict.cart.shippingAtCheckout}
-            total={quote ? quote.subtotal - quote.discount : cartSubtotal(cart)}
+            total={quote ? quote.subtotal - quote.discount : cartSubtotal(cart) - cartNetDiscount(cart)}
           />
           {error ? <Notice tone="error" className="mt-4">{error}</Notice> : null}
           <ButtonLink href={routes.checkout(locale)} size="lg" className="mt-5 w-full" aria-disabled={!!error}>{dict.cart.checkout}</ButtonLink>

@@ -4,6 +4,7 @@ import { isUpsellEligible, upsellUnitPrice, type UpsellQuantity } from "./upsell
 import { offerLineTotal } from "./quantity-breaks";
 import { topupLineTotal } from "./topup";
 import { BATTERY_DEAL_PACKS, earnsBatteryDeal, isBatteryPackVariant } from "./battery-deal";
+import { isDealNet, NET_LAMP, netPairDiscount } from "./net-deal";
 
 export type QuoteChange =
   | { kind: "price"; variantId: string; name: string; from: number; to: number }
@@ -32,6 +33,13 @@ export interface Quote {
    * what the packs cost at the shelf price, for the strike-through.
    */
   batteryDeal: { offered: boolean; applied: boolean; price: number; regularPrice: number };
+  /** "Mua 2 màn giảm 20.000", once per order. Part of `discount`, kept apart so it can be named. */
+  netDiscount: number;
+  /**
+   * The lamp at 89.000 for a basket holding a net; `offered` and `applied` as for the battery deal.
+   * `shipsFree` when the lamp is the one more product that earns free delivery.
+   */
+  netLamp: { offered: boolean; applied: boolean; price: number; regularPrice: number; shipsFree: boolean };
   /** false when the order cannot be placed as-is (empty after changes, or delivery unavailable) */
   orderable: boolean;
 }
@@ -53,6 +61,8 @@ export interface PricingInput {
    * a clock and the packs are in `variants` and in stock, and ignored otherwise.
    */
   batteryDeal?: boolean;
+  /** The shopper wants the lamp that goes with a net. A wish, like `batteryDeal`. */
+  netLamp?: boolean;
 }
 
 /** Pure, deterministic pricing — the single source of truth for totals (server-side). */
@@ -175,17 +185,58 @@ export function priceCart(input: PricingInput): Quote {
     }
     batteryDeal.applied = true;
   }
-  // Already a deal price: neither the voucher nor the delivery threshold is earned on it.
-  const bundleTotal = lines.reduce((s, l) => s + (l.bundle ? l.lineTotal : 0), 0);
+  // The nets' lamp. One per order, and not for a basket already buying this lamp, for the same
+  // reason as the batteries: one line per product, not two prices for it.
+  const lampHit = input.variants.get(NET_LAMP.variantId);
+  const lampReady =
+    !!lampHit &&
+    lampHit.variant.available &&
+    lampHit.variant.sku.trim().toUpperCase() === NET_LAMP.sku &&
+    (lampHit.variant.inventoryQuantity === null || lampHit.variant.inventoryQuantity >= 1) &&
+    // Should the shelf price ever drop to the deal price, there is no deal to offer.
+    lampHit.variant.price > NET_LAMP.price;
+  const netLamp: Quote["netLamp"] = {
+    offered:
+      lampReady &&
+      lines.some((l) => !l.upsell && isDealNet(l.sku)) &&
+      !lines.some((l) => l.variantId === NET_LAMP.variantId),
+    applied: false,
+    price: NET_LAMP.price,
+    regularPrice: lampReady ? lampHit!.variant.price : 0,
+    shipsFree: false,
+  };
+  if (netLamp.offered && input.netLamp) {
+    const { product, variant } = lampHit!;
+    lines.push({
+      variantId: variant.id,
+      productId: product.id,
+      sku: variant.sku,
+      name: product.name.value,
+      // Beside the name in the order sheet, so the packer knows why it went out at 89.000.
+      variantTitle: "deal kèm màn",
+      quantity: 1,
+      unitPrice: NET_LAMP.price,
+      compareAtPrice: variant.price,
+      netLamp: true,
+      lineTotal: NET_LAMP.price,
+    });
+    netLamp.applied = true;
+  }
+
+  // Already a deal price: the voucher is not earned on these.
+  const dealTotal = lines.reduce((s, l) => s + (l.bundle || l.netLamp ? l.lineTotal : 0), 0);
 
   const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
-  const couponBase = subtotal - bundleTotal;
+  const couponBase = subtotal - dealTotal;
 
   // Decided with the owner on 2026-11-30: a basket already on a quantity offer does not also
   // take the voucher. One discount at a time, and the checkout says so rather than letting the
   // shopper tap a voucher that quietly does nothing.
   const bulkSavings = lines.reduce((s, l) => s + (l.bulkDiscount ?? 0), 0);
-  const bulkActive = bulkSavings > 0;
+  // The nets' 20.000 is a quantity offer too. It belongs to the order and not to a line, since the
+  // two nets may be different products.
+  const netDiscount = netPairDiscount(lines.filter((l) => !l.upsell));
+  const bulkActive = bulkSavings > 0 || netDiscount > 0;
 
   let coupon: Quote["coupon"] = null;
   if (input.couponCode) {
@@ -202,14 +253,16 @@ export function priceCart(input: PricingInput): Quote {
       coupon = { code: c.code, discount, freeShipping: c.kind === "free_shipping" };
     }
   }
-  const discount = coupon?.discount ?? 0;
+  const discount = (coupon?.discount ?? 0) + netDiscount;
 
   let shipping: Quote["shipping"];
   if (input.fulfillment === "pickup") shipping = { status: "pickup", fee: 0 };
   else {
     // The upsell line counts: a shopper who took the second product has two items in the box.
-    // The battery packs do not: the owner decided a clock with the deal still pays delivery.
+    // So does the lamp that goes with a net. The battery packs do not: the owner decided a clock with the deal still pays delivery.
     const itemCount = lines.reduce((n, l) => n + (l.bundle ? 0 : l.quantity), 0);
+    const freeFrom = input.shippingRules.freeFromItems ?? null;
+    netLamp.shipsFree = netLamp.offered && !netLamp.applied && freeFrom !== null && itemCount + 1 === freeFrom;
     shipping = quoteShipping(input.shippingRules, input.provinceCode ?? undefined, couponBase - discount, itemCount);
     if (shipping.status === "ok" && (coupon?.freeShipping || upsell)) shipping = { ...shipping, fee: 0, freeApplied: true };
   }
@@ -217,5 +270,5 @@ export function priceCart(input: PricingInput): Quote {
   const total = subtotal - discount + shippingFee;
   const orderable = lines.length > 0 && (shipping.status === "ok" || shipping.status === "pickup");
 
-  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, topupApplied, batteryDeal, orderable };
+  return { lines, subtotal, coupon, discount, shipping, shippingFee, total, changes, upsell, bulkSavings, topupApplied, batteryDeal, netDiscount, netLamp, orderable };
 }
