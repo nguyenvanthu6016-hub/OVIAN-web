@@ -208,6 +208,13 @@ export const sheetsOrders = {
     return o ? toOrder(o) : null;
   },
   /**
+   * Ghi kết quả đẩy đơn sang Sapo vào cột "Ghi chú nội bộ". Cần action 'sapo' trong Apps Script (có
+   * từ bản 2026-12-28); bản cũ hơn trả 'unknown-action' và hàm này trả về false.
+   */
+  async noteSapo(ref: string, text: string): Promise<boolean> {
+    return (await call(readSheetsConfig(), "sapo", { ref, text }, 20_000)).ok;
+  },
+  /**
    * Cần action 'list' trong Apps Script (có từ bản 2026-12-09). Một bản cũ hơn trả về
    * 'unknown-action', và lúc đó trang tra cứu báo tạm thời không dùng được chứ không im lặng
    * nói "không tìm thấy đơn nào" — nói sai với khách đang có đơn thật là tệ hơn.

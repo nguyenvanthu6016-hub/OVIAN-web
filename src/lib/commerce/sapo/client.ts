@@ -99,6 +99,13 @@ export class SapoForbidden extends CommerceUnavailableError {
   }
 }
 
+/** Sapo refused the request itself (4xx): nothing was created, and sending it again changes nothing. */
+export class SapoRejected extends CommerceUnavailableError {
+  constructor(status: number) {
+    super("Sapo rejected the order", `HTTP ${status}`);
+  }
+}
+
 export class SapoNotFound extends Error {
   constructor() {
     super("Sapo resource not found");
@@ -131,7 +138,7 @@ export async function sapoPostOrder<T>(path: string, body: unknown): Promise<T> 
   if (!res.ok) {
     // 4xx: request rejected, no order created. Log status only — the body may echo customer data.
     console.error(`[sapo] order rejected HTTP ${res.status}`);
-    throw new CommerceUnavailableError("Sapo rejected the order", `HTTP ${res.status}`);
+    throw new SapoRejected(res.status);
   }
   return (await res.json()) as T;
 }

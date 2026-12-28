@@ -44,8 +44,22 @@ Website **chỉ có giao tận nhà, thanh toán tiền mặt khi nhận hàng (
 - Cập nhật cột **Trạng thái** (Mới → Đã xác nhận → Đang giao / Sẵn sàng nhận → Hoàn tất / Đã huỷ). Khách tra cứu đơn bằng **mã đơn + số điện thoại** sẽ thấy trạng thái này.
 - Tích **Đã thu tiền** khi đã nhận tiền thật.
 - Gọi xác nhận theo số điện thoại trên đơn.
-- **Tồn kho Sapo không tự trừ** khi có đơn web: trừ trong Sapo khi xác nhận đơn.
+- **Đơn tự vào Sapo**, xem mục ngay dưới. Đừng nhập tay lại.
 - Muốn ẩn sản phẩm khỏi website: gắn tag `an-web` trong Sapo.
+
+### Đơn web tự vào Sapo
+
+Khách đặt xong, đơn vào Google Sheet trước, vài giây sau website tạo đơn đó trong Sapo với đủ tên, số điện thoại, địa chỉ, sản phẩm, giảm giá và phí ship. Khách không phải chờ bước này.
+
+- Trong Sapo, đơn mang nguồn `ovian-web` và nhãn là mã đơn web (ví dụ `OV00050`). Tìm mã này trong Sapo là ra đơn.
+- Website **không tạo vận đơn**.
+- Cột **Ghi chú nội bộ** trong Sheet cho biết kết quả:
+  - `Sapo: đã vào, đơn #…`: xong.
+  - `… kiểm tra lại phường/xã`: khách gõ phường không có trong danh sách. Đơn có thêm nhãn `kiem-tra-dia-chi`; sửa phường trong Sapo trước khi giao.
+  - `CHƯA VÀO SAPO, cần nhập tay`: Sapo lỗi. Website đã thử lại trong khoảng 4 phút và sẽ **không** tự gửi nữa, nên cứ nhập tay.
+  - `CHƯA RÕ ĐÃ VÀO SAPO CHƯA`: tìm mã đơn trong Sapo trước, không có mới nhập.
+  - Không có dòng `Sapo:` nào sau 10 phút: website có thể vừa khởi động lại đúng lúc đó. Cũng tìm trong Sapo trước rồi mới nhập.
+- **Tắt tính năng:** đặt `SAPO_MIRROR_ORDERS=false` trên máy chủ rồi khởi động lại. Đơn vẫn vào Sheet như cũ.
 
 ## 5b. Chống bot spam đơn
 

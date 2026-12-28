@@ -73,14 +73,21 @@ export function fingerprint(req: OrderRequest): string {
     .slice(0, 32);
 }
 
-async function reconcile(checkoutId: string, fp: string): Promise<PlaceOrderResult | null> {
+/**
+ * Called with each order known to be saved, so the caller can pass it on (see lib/orders/sapo-mirror).
+ * May be called more than once for the same order; it must not throw or make the customer wait.
+ */
+export type OrderSavedHook = (saved: { order: Order; note?: string; couponCode?: string | null }) => void;
+
+async function reconcile(checkoutId: string, fp: string, req: OrderRequest, onSaved?: OrderSavedHook): Promise<PlaceOrderResult | null> {
   const found = await getOrderBackend().findOrderByCheckoutId(checkoutId);
   if (!found) return null;
   await finishCheckout(checkoutId, { status: "created", fingerprint: fp, orderRef: found.ref, simulated: found.simulated, createdAt: Date.now() });
+  onSaved?.({ order: found, note: req.note });
   return { kind: "created", order: toPublic(found) };
 }
 
-export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
+export async function placeOrder(req: OrderRequest, onSaved?: OrderSavedHook): Promise<PlaceOrderResult> {
   if (!ordersEnabled()) return { kind: "disabled" };
   if (req.fulfillment === "pickup" && !storePickupEnabled()) return { kind: "pickup-disabled" };
   const orders = getOrderBackend();
@@ -100,7 +107,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
     const age = Date.now() - r.startedAt;
     if (r.status === "pending" && age < PENDING_STALE_MS) return { kind: "processing" };
     // Stale pending or unknown outcome: look for the order before anything else.
-    const rec = await reconcile(req.checkoutId, fp);
+    const rec = await reconcile(req.checkoutId, fp, req, onSaved);
     if (rec) return rec;
     if (r.status === "unknown" && age < 30_000) return { kind: "unknown" };
     // Nothing found after the grace period → safe to try again under the same checkoutId.
@@ -134,6 +141,7 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
 
   const settings = req.fulfillment === "pickup" ? await getContent().siteSettings(req.locale) : null;
 
+  const couponCode = quote.coupon?.code ?? (quote.netDiscount > 0 ? NET_PAIR_CODE : null);
   try {
     const order = await orders.createOrder({
       checkoutId: req.checkoutId,
@@ -155,13 +163,14 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
           : null,
       pickupStoreId: settings?.store?.id ?? null,
       note: req.note,
-      couponCode: quote.coupon?.code ?? (quote.netDiscount > 0 ? NET_PAIR_CODE : null),
+      couponCode,
       subtotal: quote.subtotal,
       discount: quote.discount,
       shippingFee: quote.shippingFee,
       total: quote.total,
     });
     await finishCheckout(req.checkoutId, { status: "created", fingerprint: fp, orderRef: order.ref, simulated: order.simulated, createdAt: Date.now() });
+    onSaved?.({ order, note: req.note, couponCode });
     return { kind: "created", order: toPublic(order) };
   } catch (e) {
     if (e instanceof OrderOutcomeUnknownError) {
@@ -178,10 +187,12 @@ export async function placeOrder(req: OrderRequest): Promise<PlaceOrderResult> {
 }
 
 /** For the "Check again" button after an unknown outcome. */
-export async function checkOrderStatus(checkoutId: string, fp: string | null): Promise<PlaceOrderResult> {
+export async function checkOrderStatus(checkoutId: string, fp: string | null, onSaved?: OrderSavedHook): Promise<PlaceOrderResult> {
   const found = await getOrderBackend().findOrderByCheckoutId(checkoutId);
   if (found) {
     if (fp) await finishCheckout(checkoutId, { status: "created", fingerprint: fp, orderRef: found.ref, simulated: found.simulated, createdAt: Date.now() });
+    // The shopper's note is not part of what the Sheet sends back.
+    onSaved?.({ order: found, note: "Xem cột ghi chú của khách trong Google Sheet" });
     return { kind: "created", order: toPublic(found) };
   }
   return { kind: "unknown" };

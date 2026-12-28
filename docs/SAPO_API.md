@@ -62,6 +62,17 @@ Data observations (blocking for go-live, owner side):
 - 55 of 161 variants have stock ≤ 0, `inventory_policy = deny` → shown as sold out (correct).
 - Option names are inconsistent (`Màu sắc`, `Màu`, `MÀU SẮC`) — cosmetic; owner may normalise.
 
+## Orders and addresses: tried on 2026-12-28
+
+One test order (#17143) was created and cancelled with the shop's own key.
+
+- `POST /orders.json` works. `source_name: "web"` is refused (422, protected value); `ovian-web` is accepted. The order is confirmed as soon as it is created.
+- Cancel body: `{"order_cancel": {"reason": "other", "email": false, "restock": true}}`.
+- `status=any` returns **0 orders**. Leave `status` out for open orders; `closed` and `cancelled` work. `tag=` and `query=` filter, `name=` is ignored and returns the latest orders.
+- `customers`, `draft_orders`, `locations`: 403.
+- Provinces and wards after the 2025 merger need `level=2`: `/provinces.json?level=2` (34) and `/wards.json?level=2` (3,321). Without it Sapo returns the old 63 provinces. Saved by `scripts/gen-sapo-wards.mjs`; matched to the checkout's names in `src/lib/orders/sapo-address.ts`.
+- `inventory_quantity` did not change when the order was created or cancelled.
+
 ## What the owner needs to provide
 
 1. Store domain (`xxx.mysapo.net`).

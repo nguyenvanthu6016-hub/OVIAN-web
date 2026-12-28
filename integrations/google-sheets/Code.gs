@@ -16,7 +16,7 @@
  * Bumped whenever this file changes. doGet reports it, so whoever maintains the website can
  * confirm from outside which version is actually deployed instead of both sides guessing.
  */
-const SCRIPT_VERSION = '2026-12-09';
+const SCRIPT_VERSION = '2026-12-28';
 
 const SHEET_NAME = 'Đơn hàng';
 /** Trang tính danh sách chặn: cột A số điện thoại, cột B lý do. */
@@ -82,6 +82,7 @@ function doPost(e) {
     if (req.action === 'find') return json_({ ok: true, order: findOrder_(COL['Mã phiên (không sửa)'], String(p.checkoutId || '')) });
     if (req.action === 'get') return json_({ ok: true, order: findOrder_(COL['Mã đơn'], String(p.ref || '').toUpperCase()) });
     if (req.action === 'list') return json_({ ok: true, orders: listByPhone_(String(p.phone || ''), Number(p.limit) || 20) });
+    if (req.action === 'sapo') return json_({ ok: noteSapo_(String(p.ref || '').toUpperCase(), String(p.text || '')) });
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
     console.error(err);
@@ -165,6 +166,30 @@ function createOrder_(p) {
     SpreadsheetApp.flush();
     notify_(data, row);
     return { ok: true, order: rowToOrder_(row) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Website báo kết quả đẩy đơn sang Sapo. Ghi thành dòng đầu của "Ghi chú nội bộ" và giữ nguyên
+ * những gì nhân viên đã viết; lần báo sau thay dòng "Sapo:" của lần trước.
+ */
+function noteSapo_(ref, text) {
+  if (!ref || !text) return false;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet_();
+    const values = sheet.getDataRange().getValues();
+    for (let i = values.length - 1; i >= 1; i--) {
+      if (String(values[i][COL['Mã đơn']]) !== ref) continue;
+      const kept = String(values[i][COL['Ghi chú nội bộ']] || '').split('\n').filter((l) => l && l.indexOf('Sapo:') !== 0);
+      const line = 'Sapo: ' + text.replace(/\s+/g, ' ').slice(0, 300);
+      sheet.getRange(i + 1, COL['Ghi chú nội bộ'] + 1, 1, 1).setValues([[[line].concat(kept).join('\n')]]);
+      return true;
+    }
+    return false;
   } finally {
     lock.releaseLock();
   }
@@ -414,7 +439,7 @@ const HEADER_NOTES = {
   'Đơn vị vận chuyển': 'Khách THẤY khi tra cứu đơn. Chọn trong danh sách hoặc gõ tên khác.',
   'Mã vận đơn': 'Khách THẤY khi tra cứu đơn, để tự theo dõi với bên vận chuyển.',
   'Phí ship thực tế': 'Phí OVIAN trả cho bên vận chuyển. So với cột "Phí giao" (khách trả).',
-  'Đã trừ tồn kho Sapo': 'Đơn web KHÔNG tự trừ tồn kho Sapo. Tích sau khi đã trừ trong Sapo.',
+  'Đã trừ tồn kho Sapo': 'Đơn web tự vào Sapo, mã đơn Sapo ở cột Ghi chú nội bộ. Tích khi đã kiểm tra tồn kho.',
   'Phí giao': 'Phí giao khách trả, do website tính theo tỉnh.',
   'Mã phiên (không sửa)': 'Cột kỹ thuật: chống tạo trùng đơn. Không sửa, không xoá.',
   'Dữ liệu (không sửa)': 'Cột kỹ thuật: dữ liệu gốc của đơn, dùng cho trang tra cứu. Không sửa, không xoá.',

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { checkOrderStatus } from "@/lib/checkout/place-order";
+import { sendToSapoLater } from "@/lib/orders/sapo-mirror";
 import { handleError, json, limitFor } from "@/lib/api";
 import { clientIp, rateLimit } from "@/lib/security/rate-limit";
 
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: "validation" }, 400);
   try {
-    const r = await checkOrderStatus(parsed.data.checkoutId, null);
+    const r = await checkOrderStatus(parsed.data.checkoutId, null, sendToSapoLater);
     return r.kind === "created" ? json({ status: "created", order: r.order }) : json({ status: "unknown" }, 202);
   } catch (e) {
     return handleError(e, "order-status");

@@ -215,6 +215,36 @@ const req = (over: Partial<OrderRequest> = {}): OrderRequest => ({
 });
 
 describe("placeOrder → Google Sheet (end to end with the real script)", () => {
+  it("hands each saved order on once, and still recovers one whose outcome was unknown", async () => {
+    const onSaved = vi.fn();
+    const first = await placeOrder(req(), onSaved);
+    await placeOrder(req(), onSaved); // a second click
+    expect(first.kind).toBe("created");
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved.mock.calls[0]![0].order).toMatchObject({ ref: "OV00001", simulated: false });
+
+    // The row was written but the reply was lost: the order is handed on once it is found.
+    const id = "bbbbbbbb-e2bb-4255-8caf-4136c566a962";
+    let lost = true;
+    vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+      const res = await gs.fetch(url, init);
+      if (lost && init.body.includes('"create"')) { lost = false; throw new Error("timeout"); }
+      return res;
+    });
+    const late = vi.fn();
+    const r = await placeOrder(req({ checkoutId: id }), late);
+    if (r.kind !== "created") await checkOrderStatus(id, null, late);
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(late.mock.calls[0]![0].order.ref).toBe("OV00002");
+  });
+
+  it("does not hand anything on when the order was refused", async () => {
+    gs.block("0912345678");
+    const onSaved = vi.fn();
+    await placeOrder(req(), onSaved).catch(() => undefined);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   it("prices on the server and writes exactly one row for repeated and parallel submits", async () => {
     const rs = await Promise.all([placeOrder(req()), placeOrder(req()), placeOrder(req())]);
     expect(rs.every((r) => r.kind === "created" || r.kind === "processing")).toBe(true);

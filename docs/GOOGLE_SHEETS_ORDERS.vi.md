@@ -67,6 +67,11 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 
 ## Cập nhật mã script (khi Sheet đang chạy thật)
 
+> Bản `2026-12-28` thêm lệnh `sapo`: website ghi kết quả đưa đơn sang Sapo vào cột **Ghi chú nội
+> bộ** (ví dụ `Sapo: đã vào, đơn #17200`, hoặc `Sapo: CHƯA VÀO SAPO, cần nhập tay`). Chưa cập nhật
+> thì đơn vẫn vào Sheet và Sapo bình thường, chỉ thiếu dòng ghi chú này. Đã chạy bước 3 và 4 ở lần
+> trước thì lần này bỏ qua.
+>
 > Bản `2026-12-09` có hai thay đổi:
 > - thêm lệnh `list` — trang **Tra cứu đơn hàng** dùng nó để tìm đơn theo số điện thoại. Chưa
 >   cập nhật thì trang đó báo "tạm thời chưa dùng được"; mọi thứ khác, kể cả việc nhận đơn mới,
@@ -95,7 +100,7 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 6. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
 
    ```
-   {"ok":true,"service":"ovian-orders","version":"2026-12-09","blocklist":true}
+   {"ok":true,"service":"ovian-orders","version":"2026-12-28","blocklist":true}
    ```
 
    - `version` đúng ngày của bản mã mới → đã triển khai đúng bản.
@@ -118,7 +123,7 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 ## Lưu ý khi vận hành
 
 - **Không đổi tên** trang tính "Đơn hàng", **không đổi** dòng tiêu đề và thứ tự cột. Muốn thêm cột riêng thì thêm **ở bên phải** cột ẩn cuối cùng, hoặc dùng trang tính khác. Chỉ chạy `setup` khi Sheet còn trống (nếu đã có đơn, script sẽ từ chối chạy lại).
-- **Tồn kho Sapo không tự trừ** khi có đơn web. Hãy trừ trong Sapo khi xác nhận đơn, để website hiển thị đúng còn/hết hàng.
+- **Đơn web tự vào Sapo** sau khi vào Sheet, đừng nhập tay lần nữa. Chỉ nhập tay khi cột "Ghi chú nội bộ" ghi `CHƯA VÀO SAPO`. Tồn kho được Sapo xử lý như mọi đơn khác trong Sapo.
 - Muốn **ẩn một sản phẩm khỏi website**: gắn tag `an-web` cho sản phẩm đó trong Sapo.
 - **Sửa mã script** sau này: dán mã mới → Lưu → **Triển khai → Quản lý các bản triển khai → Chỉnh sửa (bút chì) → Phiên bản: Phiên bản mới → Triển khai**. Làm vậy URL `/exec` giữ nguyên. Nếu tạo "Triển khai mới" thì URL sẽ đổi.
 - **Nếu mã bí mật bị lộ:** tạo mã mới, đổi ở **cả hai nơi** (`OVIAN_SECRET` trong Apps Script và `GOOGLE_SHEETS_SECRET` trên máy chủ), rồi khởi động lại website.

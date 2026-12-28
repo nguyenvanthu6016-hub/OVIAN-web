@@ -1,5 +1,6 @@
 import { placeOrder } from "@/lib/checkout/place-order";
 import { orderRequestSchema } from "@/lib/checkout/schema";
+import { sendToSapoLater } from "@/lib/orders/sapo-mirror";
 import { handleError, json, limitFor, validationError } from "@/lib/api";
 import { clientIp, rateLimit } from "@/lib/security/rate-limit";
 import { guardOrder } from "@/lib/security/anti-bot";
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const r = await placeOrder(parsed.data);
+    const r = await placeOrder(parsed.data, sendToSapoLater);
     switch (r.kind) {
       case "created": return json({ status: "created", order: r.order }, 201);
       case "processing": return json({ status: "processing" }, 202);
