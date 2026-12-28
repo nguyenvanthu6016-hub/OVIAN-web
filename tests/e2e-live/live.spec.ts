@@ -154,7 +154,7 @@ test("reviews transcribed from Shopee show on the product, sourced and unedited 
   // The shopper is told where these came from before reading them.
   await expect(section.getByText(/gian hàng Shopee của OVIAN/)).toBeVisible();
   await expect(section.getByText("Sản phẩm chưa có đánh giá.")).toBeHidden();
-  expect(await section.locator("li").count()).toBe(8);
+  expect(await section.locator("li").count()).toBe(9);
 
   // Quoted as the customer typed it: the complaint is intact, and so are the typos.
   await expect(section.getByText(/mới ngắn hơn mặc dù chung kich thước/)).toBeVisible();
