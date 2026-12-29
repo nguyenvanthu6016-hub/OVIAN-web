@@ -1,15 +1,17 @@
 import { intlLocale, type Locale } from "./config";
 
-const vndFormatters = new Map<Locale, Intl.NumberFormat>();
-
-/** Prices are always VND. Vietnamese: "1.290.000 ₫"; English: "₫1,290,000". */
+/**
+ * Prices are always VND. Vietnamese: "1.290.000 ₫"; English: "₫1,290,000".
+ *
+ * Written out by hand rather than with Intl.NumberFormat: building the first one held a slow phone
+ * up for about 70 ms while the page was opening, on every page that shows a price. The output is
+ * the same to the character (tests/unit/format.test.ts), no-break space included.
+ */
 export function formatPrice(amount: number, locale: Locale): string {
-  let f = vndFormatters.get(locale);
-  if (!f) {
-    f = new Intl.NumberFormat(intlLocale[locale], { style: "currency", currency: "VND", maximumFractionDigits: 0 });
-    vndFormatters.set(locale, f);
-  }
-  return f.format(amount);
+  const n = Math.round(Math.abs(amount));
+  const digits = String(n).replace(/\B(?=(\d{3})+$)/g, locale === "vi" ? "." : ",");
+  const sign = amount < 0 ? "-" : "";
+  return locale === "vi" ? `${sign}${digits}\u00a0₫` : `${sign}₫${digits}`;
 }
 
 export function formatDate(iso: string, locale: Locale): string {

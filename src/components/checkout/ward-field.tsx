@@ -54,7 +54,8 @@ export function WardField({
     };
   }, [provinceCode]);
 
-  const unlisted = !!value.trim() && all.length > 0 && !all.some((w) => normalizeVi(w) === normalizeVi(value));
+  const known = useMemo(() => new Set(all.map(normalizeVi)), [all]);
+  const unlisted = !!value.trim() && all.length > 0 && !known.has(normalizeVi(value));
 
   return (
     <>

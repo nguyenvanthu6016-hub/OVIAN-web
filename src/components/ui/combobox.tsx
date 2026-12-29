@@ -84,6 +84,13 @@ export function Combobox({
     return () => document.removeEventListener("mousedown", away);
   });
 
+  // Bỏ dấu cả danh sách một lần, không phải lại từ đầu ở mỗi phím gõ (có tỉnh tới 168 phường/xã).
+  const keys = useMemo(
+    () => new Map(items.map((it) => [it, key(it)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, ignorePrefix],
+  );
+
   /**
    * Mở lại ô đang mang một lựa chọn thì xổ ra cả danh sách — khách còn đổi ý được, và một danh
    * sách chỉ có đúng dòng họ vừa chọn thì chẳng để làm gì. Đang gõ thì lọc, kể cả khi gõ trọn
@@ -92,12 +99,12 @@ export function Combobox({
   const matches = useMemo(() => {
     const q = key(text);
     if (!q || (pickedText !== undefined && text === pickedText)) return items;
-    const hit = items.filter((it) => key(it).includes(q));
+    const hit = items.filter((it) => keys.get(it)!.includes(q));
     // Khớp từ đầu tên lên trước: gõ "đ" thì muốn thấy "Đà Nẵng", "Đồng Nai" trước "Lâm Đồng".
     // Trong mỗi nhóm giữ nguyên thứ tự gốc, nên danh sách không nhảy lung tung giữa các lần gõ.
-    return [...hit.filter((it) => key(it).startsWith(q)), ...hit.filter((it) => !key(it).startsWith(q))];
+    return [...hit.filter((it) => keys.get(it)!.startsWith(q)), ...hit.filter((it) => !keys.get(it)!.startsWith(q))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, text, pickedText, ignorePrefix]);
+  }, [items, keys, text, pickedText, ignorePrefix]);
 
   // Kẹp lúc đọc, không phải bằng một effect: danh sách lọc ngắn lại thì chỉ số cũ hết hiệu lực
   // ngay trong lượt dựng này, chứ không phải sau một lượt nữa.

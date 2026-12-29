@@ -133,6 +133,8 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, linesKey, locale]);
 
+  // Depends on the offer only once it is accepted: an offer merely arriving changes no price, and
+  // asking again for it cost every checkout a second round of Sapo calls.
   useEffect(() => {
     if (!cart.lines.length) return;
     const ctrl = new AbortController();
@@ -144,7 +146,7 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
       .catch(() => undefined);
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesKey, cart.couponCode, cart.batteryDeal, f.fulfillment, province, upsellTaken, offer?.variantId, topupAccepted, lampTaken]);
+  }, [linesKey, cart.couponCode, cart.batteryDeal, f.fulfillment, province, acceptedUpsell?.variantId, topupAccepted, lampTaken]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setF((p) => ({ ...p, [k]: v }));
