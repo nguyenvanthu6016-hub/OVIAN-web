@@ -31,4 +31,11 @@ export function register() {
 
   if (problems.length === 0) console.info("[config] production configuration looks complete.");
   else for (const p of problems) console.warn(`[config] ${p}`);
+
+  // Not awaited, and a failure here only costs the status updates: the shop must open regardless.
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    import("@/lib/orders/sapo-status")
+      .then((m) => m.startSapoStatusSync())
+      .catch(() => console.error("[sapo-status] could not start"));
+  }
 }

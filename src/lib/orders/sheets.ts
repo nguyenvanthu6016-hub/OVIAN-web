@@ -70,7 +70,19 @@ export interface SheetOrder {
   trackingNumber?: string | null;
 }
 
+/** Progress of an order as Sapo sees it, for the Sheet's staff columns. */
+export interface StatusUpdate {
+  ref: string;
+  status: Extract<OrderStatus, "confirmed" | "shipping" | "completed" | "cancelled">;
+  /** Why it is cancelled: called off in Sapo, or the parcel came back. */
+  reason: "cancelled" | "returned" | null;
+  paid: boolean;
+  carrier: string | null;
+  trackingNumber: string | null;
+}
+
 type ScriptResponse =
+  | { ok: true; updated: number }
   | { ok: true; order: SheetOrder | null; duplicate?: boolean }
   | { ok: true; orders: OrderSummary[] }
   | { ok: false; error: string };
@@ -213,6 +225,14 @@ export const sheetsOrders = {
    */
   async noteSapo(ref: string, text: string): Promise<boolean> {
     return (await call(readSheetsConfig(), "sapo", { ref, text }, 20_000)).ok;
+  },
+  /**
+   * Cập nhật Trạng thái, Đơn vị vận chuyển, Mã vận đơn và Đã thu tiền theo Sapo. Cần action 'status'
+   * trong Apps Script (có từ bản 2026-12-31). Không ghi được thì ném lỗi để lượt sau làm lại.
+   */
+  async updateStatuses(updates: StatusUpdate[]): Promise<void> {
+    const r = await call(readSheetsConfig(), "status", { updates }, 30_000);
+    if (!r.ok) throw new Error(r.error === "unknown-action" ? "Code.gs in the Sheet is older than 2026-12-31" : `Google Sheet refused: ${r.error}`);
   },
   /**
    * Cần action 'list' trong Apps Script (có từ bản 2026-12-09). Một bản cũ hơn trả về

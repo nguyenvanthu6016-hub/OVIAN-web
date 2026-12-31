@@ -79,3 +79,9 @@ One test order (#17143) was created and cancelled with the shop's own key.
 2. A private app or OAuth app with scopes: `read_products`, `read_orders`, `write_orders`, `read_price_rules` (and `read_content` if collections need it).
 3. A **test store** or explicit approval before the first real `POST /admin/orders.json`.
 4. Confirmation of how pickup + cash-at-store orders should be represented (tag, gateway, source).
+
+## Reading order progress — 2026-12-31 (GET only)
+
+- `GET /orders.json?tag=ovian-web&modified_on_min=<ISO>`: both filters work together; with no `status`, open, closed and cancelled orders all come back. `fields=` is ignored.
+- Orders created by the API have `confirmed_on` = `created_on`, so approval by staff is read from the first shipment (`fulfillments[]`) instead.
+- `fulfillments[].shipment_status` seen: `wait_to_confirm`, `pending`, `picked_up`, `delivering`, `retry_delivery`, `delivered`, `returning`, `returned`, `cancelled`. `tracking_company` is sometimes the service name ("Chuẩn"); SPX numbers start with `SPXVN`.

@@ -41,7 +41,7 @@ OVIAN không dùng gói website của Sapo. **Đơn từ website được ghi v�
 
 Website **chỉ có giao tận nhà, thanh toán tiền mặt khi nhận hàng (COD)**. Lựa chọn "Nhận tại cửa hàng" đã tắt từ 12/11/2026. Muốn bật lại: đặt `STORE_PICKUP_ENABLED=true` trên máy chủ rồi khởi động lại; không cần sửa code.
 
-- Cập nhật cột **Trạng thái** (Mới → Đã xác nhận → Đang giao / Sẵn sàng nhận → Hoàn tất / Đã huỷ). Khách tra cứu đơn bằng **mã đơn + số điện thoại** sẽ thấy trạng thái này.
+- Cột **Trạng thái** tự chạy theo Sapo (xem bên dưới), vẫn sửa tay được (Mới → Đã xác nhận → Đang giao / Sẵn sàng nhận → Hoàn tất / Đã huỷ). Khách tra cứu đơn bằng **mã đơn + số điện thoại** sẽ thấy trạng thái này.
 - Tích **Đã thu tiền** khi đã nhận tiền thật.
 - Gọi xác nhận theo số điện thoại trên đơn.
 - **Đơn tự vào Sapo**, xem mục ngay dưới. Đừng nhập tay lại.
@@ -60,6 +60,24 @@ Khách đặt xong, đơn vào Google Sheet trước, vài giây sau website t�
   - `CHƯA RÕ ĐÃ VÀO SAPO CHƯA`: tìm mã đơn trong Sapo trước, không có mới nhập.
   - Không có dòng `Sapo:` nào sau 10 phút: website có thể vừa khởi động lại đúng lúc đó. Cũng tìm trong Sapo trước rồi mới nhập.
 - **Tắt tính năng:** đặt `SAPO_MIRROR_ORDERS=false` trên máy chủ rồi khởi động lại. Đơn vẫn vào Sheet như cũ.
+
+### Tình trạng đơn tự chạy theo Sapo
+
+Cứ 5 phút website đọc các đơn web trong Sapo và cập nhật Sheet. Trang tra cứu đọc từ Sheet nên khách thấy theo ngay.
+
+| Trên Sapo | Trạng thái trong Sheet |
+|---|---|
+| Chưa tạo vận đơn | Mới |
+| Đã tạo vận đơn | Đã xác nhận |
+| Bưu tá đã lấy, đang giao, giao lại, đang hoàn | Đang giao |
+| Giao thành công | Hoàn tất |
+| Đơn bị huỷ, hoặc hàng đã hoàn về | Đã huỷ (kèm lý do) |
+
+- **Đơn vị vận chuyển** và **Mã vận đơn** cũng tự điền. **Đã thu tiền** tự tích khi đơn đã giao và Sapo ghi thu đủ.
+- Đơn anh/chị tự chọn **Đã huỷ** trong Sheet thì giữ nguyên. Trạng thái không bao giờ bị kéo lùi, ô đã tích không bị bỏ tích.
+- Chỉ một chiều từ Sapo sang Sheet: huỷ trong Sheet **không** huỷ đơn trên Sapo.
+- Phải huỷ đơn rồi tạo lại trong Sapo: gắn nhãn `ovian-web` và mã đơn (`OV…`) cho đơn mới, nếu không Sheet sẽ ghi "Đã huỷ".
+- Cần `Code.gs` bản `2026-12-31` trở lên. **Tắt:** đặt `SAPO_SYNC_STATUS=false` trên máy chủ rồi khởi động lại.
 
 ## 5b. Chống bot spam đơn
 

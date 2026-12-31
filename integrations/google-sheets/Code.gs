@@ -16,7 +16,7 @@
  * Bumped whenever this file changes. doGet reports it, so whoever maintains the website can
  * confirm from outside which version is actually deployed instead of both sides guessing.
  */
-const SCRIPT_VERSION = '2026-12-28';
+const SCRIPT_VERSION = '2026-12-31';
 
 const SHEET_NAME = 'Đơn hàng';
 /** Trang tính danh sách chặn: cột A số điện thoại, cột B lý do. */
@@ -83,6 +83,7 @@ function doPost(e) {
     if (req.action === 'get') return json_({ ok: true, order: findOrder_(COL['Mã đơn'], String(p.ref || '').toUpperCase()) });
     if (req.action === 'list') return json_({ ok: true, orders: listByPhone_(String(p.phone || ''), Number(p.limit) || 20) });
     if (req.action === 'sapo') return json_({ ok: noteSapo_(String(p.ref || '').toUpperCase(), String(p.text || '')) });
+    if (req.action === 'status') return json_(updateStatuses_(p.updates || []));
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
     console.error(err);
@@ -193,6 +194,69 @@ function noteSapo_(ref, text) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Thứ tự một đơn đi qua. Đồng bộ chỉ đẩy tới, không kéo lùi. */
+const STATUS_STEP = { pending: 0, confirmed: 1, ready_for_pickup: 1, shipping: 2, completed: 3 };
+/** Lý do do đồng bộ tự ghi. Đơn "Đã huỷ" mang lý do khác (hoặc để trống) là do nhân viên tự huỷ. */
+const AUTO_REASONS = { cancelled: 'Huỷ trên Sapo', returned: 'Hàng hoàn về' };
+
+/**
+ * Website báo tình trạng các đơn theo Sapo (5 phút một lần, chỉ những đơn có thay đổi).
+ *
+ * Nhân viên luôn được ưu tiên: đơn tự tay chọn "Đã huỷ" thì giữ nguyên, trạng thái không bị kéo
+ * lùi, "Đã thu tiền" chỉ được tích thêm chứ không bị bỏ tích, lý do đã ghi thì không bị thay.
+ */
+function updateStatuses_(updates) {
+  const wanted = {};
+  updates.forEach((u) => { if (u && u.ref) wanted[String(u.ref).toUpperCase()] = u; });
+  const lock = LockService.getScriptLock();
+  // Chờ ngắn: nhường khách đang đặt hàng, lượt sau website sẽ gửi lại.
+  if (!lock.tryLock(5000)) return { ok: false, error: 'busy' };
+  try {
+    const sheet = getSheet_();
+    const values = sheet.getDataRange().getValues();
+    let updated = 0;
+    for (let i = 1; i < values.length; i++) {
+      const u = wanted[String(values[i][COL['Mã đơn']])];
+      if (u && applyStatus_(sheet, i + 1, values[i], u)) updated++;
+    }
+    return { ok: true, updated: updated };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function applyStatus_(sheet, r, row, u) {
+  const has = (h) => String(row[COL[h]] == null ? '' : row[COL[h]]).trim();
+  let changed = false;
+  const put = (h, v) => {
+    if (row[COL[h]] === v || has(h) === String(v)) return;
+    // Mã toàn chữ số phải giữ dạng chữ, nếu không Sheet cắt số 0 ở đầu.
+    const cell = typeof v === 'string' && /^\d+$/.test(v) ? "'" + v : typeof v === 'string' ? text_(v) : v;
+    sheet.getRange(r, COL[h] + 1, 1, 1).setValues([[cell]]);
+    changed = true;
+  };
+
+  let now = 'pending';
+  Object.keys(STATUS_LABELS).forEach((k) => { if (STATUS_LABELS[k] === has('Trạng thái')) now = k; });
+  const reason = has('Lý do huỷ / hoàn');
+  const autoReason = Object.values(AUTO_REASONS).indexOf(reason) >= 0;
+  if (now === 'cancelled' && !autoReason) return false;
+
+  if (u.status === 'cancelled') {
+    put('Trạng thái', STATUS_LABELS.cancelled);
+    if (!reason || autoReason) put('Lý do huỷ / hoàn', AUTO_REASONS[u.reason] || AUTO_REASONS.cancelled);
+  } else if (now === 'cancelled' || STATUS_STEP[u.status] > STATUS_STEP[now]) {
+    if (!STATUS_LABELS[u.status]) return false;
+    put('Trạng thái', STATUS_LABELS[u.status]);
+    if (autoReason) put('Lý do huỷ / hoàn', '');
+  }
+  // Vận đơn thật nằm ở Sapo, nên mã ở đó là mã đúng (kể cả khi tạo lại vận đơn).
+  if (u.trackingNumber) put('Mã vận đơn', String(u.trackingNumber));
+  if (u.carrier) put('Đơn vị vận chuyển', String(u.carrier));
+  if (u.paid === true) put('Đã thu tiền', true);
+  return changed;
 }
 
 function findOrder_(colIndex, value) {

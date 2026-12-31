@@ -45,7 +45,7 @@ export function loadAppsScript(secret = "s".repeat(32)) {
           setValues(v: unknown[][]) {
             v.forEach((row, i) => {
               rows[r - 1 + i] ??= [];
-              row.forEach((cell, j) => { rows[r - 1 + i]![c - 1 + j] = cell; });
+              row.forEach((cell, j) => { rows[r - 1 + i]![c - 1 + j] = typeof cell === "string" && cell.startsWith("'") ? cell.slice(1) : cell; });
             });
             return range;
           },
@@ -55,6 +55,9 @@ export function loadAppsScript(secret = "s".repeat(32)) {
     }) as FakeSheet;
     return sheet;
   }
+
+  /** Set busy to act as if a customer order held the script lock. */
+  const lock = { busy: false };
 
   const spreadsheet = chain({
     getSheetByName: (n: string) => sheets.get(n) ?? null,
@@ -71,7 +74,7 @@ export function loadAppsScript(secret = "s".repeat(32)) {
     console: { error: () => {}, log: () => {} },
     JSON, Object, String, Number, Array, Math, Date, isFinite,
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => props.set(k, v) }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => !lock.busy, releaseLock() {} }) },
     ContentService: { MimeType: { JSON: "json" }, createTextOutput: (s: string) => ({ content: s, setMimeType() { return this; } }) },
     MailApp: { sendEmail: (to: string, subject: string, body: string) => mails.push({ to, subject, body }) },
     SpreadsheetApp: { flush() {}, newDataValidation: () => builder, getActiveSpreadsheet: () => spreadsheet },
@@ -92,6 +95,7 @@ export function loadAppsScript(secret = "s".repeat(32)) {
     block(phone: string, reason = "spam") {
       sheets.get("Chặn")?.appendRow([phone, reason, new Date()]);
     },
+    lock,
     rawAppends,
     props,
     mails,

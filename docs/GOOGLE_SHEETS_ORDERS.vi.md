@@ -35,16 +35,16 @@ Hàm `setup` tạo sẵn tiêu đề, màu, ghi chú, định dạng ngày/tiề
 |---|---|---|---|
 | 1 | Thời gian | Website | Có (ngày đặt) |
 | 2 | Mã đơn (`OV00001`, tăng dần) | Website | Có |
-| 3 | **Trạng thái**: Mới / Đã xác nhận / Đang giao / Sẵn sàng nhận / Hoàn tất / Đã huỷ | Anh/chị chọn | **Có** |
-| 4 | **Đã thu tiền** (ô tích) | Anh/chị | Có (Đã/Chưa thanh toán) |
-| 5 | **Đơn vị vận chuyển**: chọn SPX, GHN, GHTK, Viettel Post, J&T Express, Ninja Van, VNPost, Ahamove, Grab/Be, Tự giao, Khác, hoặc gõ tên khác | Anh/chị | **Có** |
-| 6 | **Mã vận đơn** | Anh/chị | **Có** |
+| 3 | **Trạng thái**: Mới / Đã xác nhận / Đang giao / Sẵn sàng nhận / Hoàn tất / Đã huỷ | Tự chạy theo Sapo; anh/chị sửa được | **Có** |
+| 4 | **Đã thu tiền** (ô tích) | Tự tích khi Sapo ghi đã thu đủ; anh/chị sửa được | Có (Đã/Chưa thanh toán) |
+| 5 | **Đơn vị vận chuyển**: chọn SPX, GHN, GHTK, Viettel Post, J&T Express, Ninja Van, VNPost, Ahamove, Grab/Be, Tự giao, Khác, hoặc gõ tên khác | Tự điền theo Sapo | **Có** |
+| 6 | **Mã vận đơn** | Tự điền theo Sapo | **Có** |
 | 7 | Ngày giao (ngày gửi cho bên vận chuyển) | Anh/chị | Không |
 | 8 | Ngày khách nhận | Anh/chị | Không |
 | 9 | Phí ship thực tế (OVIAN trả bên vận chuyển) | Anh/chị | Không |
 | 10 | Người xử lý | Anh/chị | Không |
 | 11 | **Đã trừ tồn kho Sapo** (ô tích) | Anh/chị | Không |
-| 12 | Lý do huỷ / hoàn | Anh/chị | Không |
+| 12 | Lý do huỷ / hoàn | Anh/chị; tự ghi "Huỷ trên Sapo" hoặc "Hàng hoàn về" nếu đang trống | Không |
 | 13–15 | Họ tên, Số điện thoại (giữ số 0 đầu), Email | Website | Chỉ số điện thoại, đã che bớt |
 | 16–17 | Cách nhận, Thanh toán (hiện luôn là Giao tận nhà, COD) | Website | Có |
 | 18–20 | Tỉnh/Thành, Phường/Xã, Số nhà, đường (trống nếu nhận tại cửa hàng) | Website | Chỉ tỉnh/thành |
@@ -54,7 +54,7 @@ Hàm `setup` tạo sẵn tiêu đề, màu, ghi chú, định dạng ngày/tiề
 | 28 | **Ghi chú nội bộ** | Anh/chị | Không |
 | 29–30 | *(ẩn)* Mã phiên, Dữ liệu gốc | Website | **Không sửa, không xoá.** Hai cột này chống tạo trùng đơn và phục vụ trang tra cứu. |
 
-Gợi ý quy trình một đơn giao tận nhà:
+Gợi ý quy trình một đơn giao tận nhà (cho đơn **không** nằm trong Sapo; đơn web vào Sapo thì các cột ở bước 1, 3, 4 tự chạy):
 1. Gọi xác nhận, chọn **Đã xác nhận**, ghi **Người xử lý**.
 2. Trừ tồn kho trong Sapo, tích **Đã trừ tồn kho Sapo**.
 3. Gửi hàng: chọn **Đơn vị vận chuyển**, nhập **Mã vận đơn**, **Ngày giao**, **Phí ship thực tế**, chọn **Đang giao**. Khách tra cứu sẽ thấy mã vận đơn.
@@ -67,6 +67,11 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 
 ## Cập nhật mã script (khi Sheet đang chạy thật)
 
+> Bản `2026-12-31` thêm lệnh `status`: website cập nhật **Trạng thái**, **Đơn vị vận chuyển**, **Mã
+> vận đơn** và **Đã thu tiền** theo Sapo, 5 phút một lần (xem OWNER_GUIDE, mục "Tình trạng đơn tự
+> chạy theo Sapo"). Chưa cập nhật thì mọi thứ khác vẫn chạy, chỉ là các cột này phải điền tay.
+> Không phải chạy hàm nào.
+>
 > Bản `2026-12-28` thêm lệnh `sapo`: website ghi kết quả đưa đơn sang Sapo vào cột **Ghi chú nội
 > bộ** (ví dụ `Sapo: đã vào, đơn #17200`, hoặc `Sapo: CHƯA VÀO SAPO, cần nhập tay`). Chưa cập nhật
 > thì đơn vẫn vào Sheet và Sapo bình thường, chỉ thiếu dòng ghi chú này. Đã chạy bước 3 và 4 ở lần
@@ -100,7 +105,7 @@ Hàm `setup` tạo thêm trang tính **"Chặn"**. Nếu Sheet **đã có đơn 
 6. **Kiểm tra ngay:** mở URL `/exec` trên trình duyệt. Phải thấy đủ bốn phần:
 
    ```
-   {"ok":true,"service":"ovian-orders","version":"2026-12-28","blocklist":true}
+   {"ok":true,"service":"ovian-orders","version":"2026-12-31","blocklist":true}
    ```
 
    - `version` đúng ngày của bản mã mới → đã triển khai đúng bản.
