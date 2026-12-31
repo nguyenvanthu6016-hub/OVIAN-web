@@ -50,6 +50,12 @@ const nextConfig: NextConfig = {
   },
   images: {
     formats: ["image/avif", "image/webp"],
+    /**
+     * Fewer widths than Next's default eight. Shop photos are 1024 px wide and are never enlarged,
+     * so 1080, 1200, 1920, 2048 and 3840 all gave the same file, compressed again for each one
+     * while a customer waited. 1320 covers every 3x phone; 1920 serves the few larger originals.
+     */
+    deviceSizes: [640, 828, 1320, 1920],
     minimumCacheTTL: 2_592_000,
     remotePatterns: [
       { protocol: "https", hostname: "cdn.sanity.io" },

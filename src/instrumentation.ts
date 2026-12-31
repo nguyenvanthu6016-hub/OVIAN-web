@@ -37,5 +37,8 @@ export function register() {
     import("@/lib/orders/sapo-status")
       .then((m) => m.startSapoStatusSync())
       .catch(() => console.error("[sapo-status] could not start"));
+    import("@/lib/images/warm")
+      .then((m) => m.startImageWarming())
+      .catch(() => console.error("[warm-images] could not start"));
   }
 }
