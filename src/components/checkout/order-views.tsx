@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { PublicOrderConfirmation } from "@/lib/checkout/place-order";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -8,10 +8,22 @@ import { t, formatDate, formatPrice } from "@/lib/i18n/format";
 import { routes } from "@/lib/routes";
 import { TotalsList } from "@/components/cart/summary";
 import { IconCheck } from "@/components/ui/icons";
-import { Button, ButtonLink, EmptyState, Field, Notice, inputClass } from "@/components/ui/primitives";
-import { LAST_ORDER_KEY } from "./checkout-form";
+import { Button, ButtonLink, EmptyState, Field, Notice, buttonClass, cx, inputClass } from "@/components/ui/primitives";
+import { messengerHref, zaloHref, type SupportChannels } from "@/components/support/links";
+import { LAST_ORDER_KEY, LAST_PHONE_KEY } from "./checkout-form";
 
 type D = Pick<Dictionary, "order" | "checkout" | "cart" | "common">;
+
+/** A value this tab saved at checkout. null while the server's HTML is being taken over. */
+function useSaved(key: string): string | null {
+  return useSyncExternalStore(
+    () => () => {},
+    () => {
+      try { return sessionStorage.getItem(key) ?? ""; } catch { return ""; }
+    },
+    () => null,
+  );
+}
 
 function Lines({ lines, locale }: { lines: { name: string; variantTitle: string; quantity: number; lineTotal: number }[]; locale: Locale }) {
   return (
@@ -30,14 +42,14 @@ function Lines({ lines, locale }: { lines: { name: string; variantTitle: string;
 }
 
 /** Rendered only from the order-creation response this browser just received — never from a URL. */
-export function OrderConfirmation({ locale, dict }: { locale: Locale; dict: D }) {
-  const raw = useSyncExternalStore(
-    () => () => {},
-    () => {
-      try { return sessionStorage.getItem(LAST_ORDER_KEY) ?? ""; } catch { return ""; }
-    },
-    () => null,
-  );
+export function OrderConfirmation({ locale, dict, channels, support }: {
+  locale: Locale;
+  dict: D & Pick<Dictionary, "support">;
+  channels: SupportChannels;
+  /** Shown when there is no order to display; otherwise the help links sit in the order's own card. */
+  support?: ReactNode;
+}) {
+  const raw = useSaved(LAST_ORDER_KEY);
   const order = useMemo<PublicOrderConfirmation | null | undefined>(() => {
     if (raw === null) return undefined;
     try { return raw ? (JSON.parse(raw) as PublicOrderConfirmation) : null; } catch { return null; }
@@ -45,7 +57,12 @@ export function OrderConfirmation({ locale, dict }: { locale: Locale; dict: D })
 
   if (order === undefined) return <div className="h-64" aria-busy="true" />;
   if (order === null) {
-    return <EmptyState title={dict.order.notFoundTitle} body={dict.order.notFoundBody} action={<ButtonLink href={routes.track(locale)}>{dict.order.track}</ButtonLink>} />;
+    return (
+      <>
+        <EmptyState title={dict.order.notFoundTitle} body={dict.order.notFoundBody} action={<ButtonLink href={routes.track(locale)}>{dict.order.track}</ButtonLink>} />
+        {support}
+      </>
+    );
   }
   const pickup = order.fulfillment === "pickup";
   return (
@@ -55,6 +72,7 @@ export function OrderConfirmation({ locale, dict }: { locale: Locale; dict: D })
         <h1 className="mt-5 text-display" data-testid="order-confirmed">{dict.order.confirmedTitle}</h1>
         <p className="mt-3 text-body">{t(dict.order.confirmedBody, { ref: order.ref, phone: order.phoneMasked })}</p>
         {order.simulated ? <Notice tone="sample" className="mt-5">{dict.order.simulatedNote}</Notice> : null}
+        <FollowOrder order={order} locale={locale} dict={dict} channels={channels} />
         <dl className="mt-8 grid gap-4 sm:grid-cols-3">
           <div className="rounded-md bg-surface-alt p-4"><dt className="text-caption text-ink-muted">{dict.order.ref}</dt><dd className="mt-1 text-subheading text-green" data-testid="order-ref">{order.ref}</dd></div>
           <div className="rounded-md bg-surface-alt p-4"><dt className="text-caption text-ink-muted">{dict.order.method}</dt><dd className="mt-1 font-semibold">{pickup ? dict.checkout.pickup : dict.checkout.delivery}</dd></div>
@@ -62,9 +80,8 @@ export function OrderConfirmation({ locale, dict }: { locale: Locale; dict: D })
         </dl>
         <h2 className="mt-10 text-subheading">{dict.order.nextSteps}</h2>
         <p className="mt-2 max-w-prose">{pickup ? dict.order.nextPickup : dict.order.nextDelivery}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <ButtonLink href={routes.products(locale)}>{dict.cart.continue}</ButtonLink>
-          <ButtonLink href={routes.track(locale)} variant="secondary">{dict.order.track}</ButtonLink>
+        <div className="mt-6">
+          <ButtonLink href={routes.products(locale)} variant="secondary">{dict.cart.continue}</ButtonLink>
         </div>
       </div>
       <aside className="lg:col-span-5">
@@ -78,6 +95,49 @@ export function OrderConfirmation({ locale, dict }: { locale: Locale; dict: D })
         </div>
       </aside>
     </div>
+  );
+}
+
+/**
+ * Where to look and whom to ask, told at the one moment every customer is reading. Part of the page
+ * rather than a pop-up: a pop-up gets closed unread, and this has to still be there afterwards.
+ */
+function FollowOrder({ order, locale, dict, channels }: { order: PublicOrderConfirmation; locale: Locale; dict: D & Pick<Dictionary, "support">; channels: SupportChannels }) {
+  const { zaloPhone, messengerPageId } = channels;
+  const steps = [
+    dict.order.statusPending,
+    dict.order.statusConfirmed,
+    order.fulfillment === "pickup" ? dict.order.statusReadyForPickup : dict.order.statusShipping,
+    dict.order.statusCompleted,
+  ];
+  return (
+    <section className="mt-7 rounded-lg border-2 border-green bg-paper p-5 md:p-6" aria-labelledby="follow-title" data-testid="follow-order">
+      <h2 id="follow-title" className="text-heading text-green">{dict.order.followTitle}</h2>
+      <p className="mt-2 max-w-prose">{t(dict.order.followBody, { phone: order.phoneMasked })}</p>
+      <ol aria-label={dict.order.followSteps} className="mt-5 grid grid-cols-4">
+        {steps.map((label, i) => (
+          <li key={label} aria-current={i === 0 ? "step" : undefined} className="relative pr-2 pt-5 text-caption">
+            {i < steps.length - 1 ? <span aria-hidden="true" className="absolute left-0 right-0 top-[5px] h-0.5 bg-line" /> : null}
+            <span aria-hidden="true" className={cx("absolute left-0 top-0 size-3 rounded-full border-2", i === 0 ? "border-green bg-green" : "border-line-strong bg-paper")} />
+            <span className={i === 0 ? "font-semibold text-green" : "text-ink-muted"}>{label}</span>
+          </li>
+        ))}
+      </ol>
+      <ButtonLink href={routes.track(locale)} size="lg" className="mt-5 w-full sm:w-auto" data-testid="follow-track">{dict.order.followCta}</ButtonLink>
+      {zaloPhone || messengerPageId ? (
+        <div className="mt-6 border-t border-line pt-5">
+          <p className="text-small">{t(dict.order.helpBody, { ref: order.ref })}</p>
+          <div className="mt-3 grid gap-3 sm:flex sm:flex-wrap">
+            {zaloPhone ? (
+              <a href={zaloHref(zaloPhone)} target="_blank" rel="noopener noreferrer" data-testid="follow-zalo" className={buttonClass("secondary")}>{t(dict.support.openZalo, { phone: zaloPhone })}</a>
+            ) : null}
+            {messengerPageId ? (
+              <a href={messengerHref(messengerPageId)} target="_blank" rel="noopener noreferrer" data-testid="follow-messenger" className={buttonClass("secondary")}>{dict.support.messenger}</a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -118,7 +178,9 @@ type TrackState = "idle" | "loading" | "loading-detail" | "empty" | "not-found" 
  * chi tiết máy chủ còn đối chiếu lại số điện thoại với đúng đơn đó.
  */
 export function TrackOrderForm({ locale, dict }: { locale: Locale; dict: D }) {
-  const [phone, setPhone] = useState("");
+  // Filled in only when arriving by a link inside the site. On a full page load the saved number
+  // would land after hydration, on top of whatever the customer had already begun to type.
+  const [phone, setPhone] = useState(useSaved(LAST_PHONE_KEY) ?? "");
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [state, setState] = useState<TrackState>("idle");

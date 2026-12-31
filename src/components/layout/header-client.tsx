@@ -73,7 +73,8 @@ export function HeaderClient({ locale, spaces, dict, sections }: { locale: Local
 
   const other: Locale = locale === "vi" ? "en" : "vi";
   const iconBtn = "relative inline-flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-150 hover:bg-surface-alt hover:text-green";
-  const navLink = "inline-flex h-11 items-center rounded-md px-3 text-small font-medium text-ink transition-colors duration-150 hover:text-green";
+  // Tighter between 1024 and 1280 px, where six entries only just share the bar with the icons.
+  const navLink = "inline-flex h-11 items-center whitespace-nowrap rounded-md px-1.5 xl:px-3 text-small font-medium text-ink transition-colors duration-150 hover:text-green";
 
   return (
     <>
@@ -85,7 +86,7 @@ export function HeaderClient({ locale, spaces, dict, sections }: { locale: Local
           <Logo width={104} priority alt="OVIAN" />
         </Link>
 
-        <nav aria-label={dict.common.menu} className="ml-6 hidden flex-1 items-center gap-1 lg:flex">
+        <nav aria-label={dict.common.menu} className="ml-2 hidden flex-1 items-center lg:flex xl:ml-6 xl:gap-1">
           <button
             ref={megaBtn}
             type="button"
@@ -101,6 +102,7 @@ export function HeaderClient({ locale, spaces, dict, sections }: { locale: Local
           <Link href={routes.onSale(locale)} className={navLink}>{dict.nav.onSale}</Link>
           {sections.journal ? <Link href={routes.journal(locale)} className={navLink}>{dict.nav.journal}</Link> : null}
           <Link href={routes.about(locale)} className={navLink}>{dict.nav.about}</Link>
+          <Link href={routes.track(locale)} className={navLink}>{dict.nav.trackOrder}</Link>
         </nav>
 
         <div className="ml-auto flex items-center gap-0.5">
@@ -215,6 +217,7 @@ export function HeaderClient({ locale, spaces, dict, sections }: { locale: Local
                 [routes.onSale(locale), dict.nav.onSale],
                 ...(sections.journal ? [[routes.journal(locale), dict.nav.journal]] : []),
                 [routes.about(locale), dict.nav.about],
+                [routes.track(locale), dict.nav.trackOrder],
                 ...(sections.store ? [[routes.store(locale), dict.nav.store]] : []),
                 [routes.wishlist(locale), dict.common.wishlist],
                 [routes.account(locale), dict.common.account],

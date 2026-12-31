@@ -1,24 +1,9 @@
 import { IconChat, IconChevronDown } from "@/components/ui/icons";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { t } from "@/lib/i18n/dictionaries";
+import { messengerHref, zaloHref, type SupportChannels } from "./links";
 
 type D = Pick<Dictionary, "support">;
-
-/** Zalo opens by phone number; the link wants digits only. */
-/** One place builds the Zalo link, so the checkout and the support card cannot disagree. */
-export const zaloHref = (phone: string) => `https://zalo.me/${phone.replace(/\D/g, "")}`;
-
-/**
- * Messenger, by the only route Meta still supports. The embeddable chat bubble (the Customer
- * Chat Plugin) was shut off in May 2024 and its old snippets render nothing, so a visitor is
- * sent to the Messenger app on a phone, or messenger.com on a desktop.
- */
-export const messengerHref = (pageId: string) => `https://m.me/${pageId.replace(/\D/g, "")}`;
-
-export interface SupportChannels {
-  zaloPhone?: string;
-  messengerPageId?: string;
-}
 
 /** True when there is at least one way to reach a person; otherwise nothing is rendered. */
 export const hasSupport = (c: SupportChannels): boolean => !!(c.zaloPhone || c.messengerPageId);

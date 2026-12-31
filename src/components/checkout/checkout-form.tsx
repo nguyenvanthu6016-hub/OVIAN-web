@@ -23,7 +23,7 @@ import type { Coupon } from "@/lib/commerce/types";
 import { voucherState } from "@/lib/checkout/voucher";
 import { ProvinceField } from "@/components/checkout/province-field";
 import { WardField } from "@/components/checkout/ward-field";
-import { messengerHref, zaloHref } from "@/components/support/support";
+import { messengerHref, zaloHref } from "@/components/support/links";
 import { useHydrated } from "@/lib/client/use-hydrated";
 import { track, trackOnce } from "@/lib/analytics/pixel";
 import { TotalsList } from "@/components/cart/summary";
@@ -34,6 +34,7 @@ type D = Pick<Dictionary, "checkout" | "cart" | "errors" | "common" | "order" | 
 
 const CHECKOUT_KEY = "ovian.checkoutId";
 export const LAST_ORDER_KEY = "ovian.lastOrder";
+export const LAST_PHONE_KEY = "ovian.lastPhone";
 
 function getCheckoutId(): string {
   try {
@@ -193,6 +194,8 @@ export function CheckoutForm({ locale, dict, store, ordersEnabled, pickupEnabled
     );
     try {
       sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order));
+      // Fills in the tracking page while this tab stays open. Never leaves the browser.
+      sessionStorage.setItem(LAST_PHONE_KEY, f.phone.trim());
       sessionStorage.removeItem(CHECKOUT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
     } catch { /* ignore */ }

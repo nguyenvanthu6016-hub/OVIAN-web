@@ -1107,3 +1107,55 @@ test.describe("the mosquito-net promotion", () => {
     await expect(page.getByTestId("discount")).toHaveCount(0);
   });
 });
+
+test("after ordering, the customer is shown where to follow the order and whom to message @mobile", async ({ page }) => {
+  await page.route("**://*.facebook.{net,com}/**", (r) => r.abort());
+  const purchases = () => page.evaluate(() => (window as unknown as { fbq?: { queue?: unknown[][] } }).fbq?.queue?.filter((a) => a[1] === "Purchase").length ?? 0);
+  const phone = `09${String(Date.now()).slice(-8)}`;
+  await addToCart(page, "coc-su-trang-350ml");
+  await page.goto("/vi/checkout");
+  await fillContact(page, phone);
+  await fillDelivery(page, "ha-noi");
+  await placeOrder(page);
+  await expectOrderConfirmed(page);
+  const ref = (await page.getByTestId("order-ref").textContent())!.trim();
+
+  const card = page.getByTestId("follow-order");
+  await expect(card).toContainText("Theo dõi đơn ngay trên web");
+  await expect(card).toContainText(ref);
+  // The page never prints the whole number, so a screenshot passed around does not give it away.
+  await expect(page.locator("main")).not.toContainText(phone);
+  await expect(card.locator('[aria-current="step"]')).toHaveText("Chờ xác nhận");
+  await expect(card.getByTestId("follow-zalo")).toHaveAttribute("href", /^https:\/\/zalo\.me\/\d{10}$/);
+  await expect(card.getByTestId("follow-messenger")).toHaveAttribute("href", /^https:\/\/m\.me\/\d+$/);
+  await expect.poll(purchases).toBe(1);
+
+  // One tap to the tracking page, with the number already typed in.
+  await card.getByTestId("follow-track").click();
+  await expect(page).toHaveURL(/\/vi\/track$/);
+  await expect(page.getByLabel("Số điện thoại")).toHaveValue(phone);
+  await page.getByRole("button", { name: "Tra cứu", exact: true }).click();
+  await expect(page.getByTestId("tracked-order-row").first()).toContainText(ref);
+  expect(await purchases()).toBe(1);
+});
+
+test("order tracking is in the main menu", async ({ page }) => {
+  await page.goto("/vi");
+  await page.getByRole("navigation", { name: "Danh mục", exact: true }).getByRole("link", { name: "Tra cứu đơn hàng" }).click();
+  await expect(page).toHaveURL(/\/vi\/track$/);
+  // The bar must stay on one line at the narrowest width that shows it.
+  await page.setViewportSize({ width: 1024, height: 700 });
+  for (const l of ["vi", "en"]) {
+    await page.goto(`/${l}`);
+    await page.evaluate(() => document.fonts.ready);
+    const spill = await page.locator("header nav").first().evaluate((n) => n.scrollWidth - n.clientWidth);
+    expect(spill).toBeLessThanOrEqual(0);
+  }
+});
+
+test("order tracking is in the phone menu @mobile-only", async ({ page }) => {
+  await page.goto("/vi");
+  await page.getByRole("button", { name: "Mở danh mục" }).click();
+  await page.locator("#mobile-nav").getByRole("link", { name: "Tra cứu đơn hàng" }).click();
+  await expect(page).toHaveURL(/\/vi\/track$/);
+});

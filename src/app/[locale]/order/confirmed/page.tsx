@@ -17,14 +17,21 @@ export default async function OrderConfirmedPage({ params }: PageProps<"/[locale
   if (!isLocale(locale)) notFound();
   const d = getDictionary(locale);
   const settings = await getContent().siteSettings(locale).catch(() => null);
+  const channels = { zaloPhone: settings?.zaloPhone, messengerPageId: settings?.messengerPageId };
   return (
     <div className="container-page page-x pb-8 pt-10">
-      <OrderConfirmation locale={locale} dict={{ order: d.order, checkout: d.checkout, cart: d.cart, common: d.common }} />
-      {settings?.zaloPhone ? (
-        <div className="mt-12 max-w-2xl">
-          <SupportCard channels={{ zaloPhone: settings.zaloPhone, messengerPageId: settings.messengerPageId }} dict={{ support: d.support }} />
-        </div>
-      ) : null}
+      <OrderConfirmation
+        locale={locale}
+        dict={{ order: d.order, checkout: d.checkout, cart: d.cart, common: d.common, support: d.support }}
+        channels={channels}
+        support={
+          channels.zaloPhone ? (
+            <div className="mt-12 max-w-2xl">
+              <SupportCard channels={channels} dict={{ support: d.support }} />
+            </div>
+          ) : null
+        }
+      />
     </div>
   );
 }
