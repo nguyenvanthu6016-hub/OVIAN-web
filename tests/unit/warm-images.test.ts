@@ -1,5 +1,5 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import nextConfig from "../../next.config";
 
 const queryProducts = vi.fn();
 let mode = "live";
@@ -30,7 +30,10 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("preparing product photos after a start", () => {
   it("asks only for widths the image route accepts", () => {
-    for (const w of WARM_WIDTHS) expect(nextConfig.images!.deviceSizes).toContain(w);
+    // Read as text, never imported: Hostinger rewrites next.config.ts while it builds, and the build
+    // type-checks the tests too, so importing it here stops the whole site from being deployed.
+    const accepted = /^\s*deviceSizes: \[([\d, ]+)\]/m.exec(readFileSync("next.config.ts", "utf8"))?.[1]?.split(",").map(Number);
+    for (const w of WARM_WIDTHS) expect(accepted).toContain(w);
   });
 
   it("prepares each main photo once per width, through its own port", async () => {
